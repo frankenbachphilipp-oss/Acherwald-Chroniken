@@ -1,0 +1,3452 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ascherwald Chronicles</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+  :root {
+    --black: #0a0a0f;
+    --deep: #0f0f1a;
+    --panel: #141420;
+    --border: #2a2a4a;
+    --accent: #c8a84b;
+    --accent2: #7b5ccc;
+    --red: #cc3333;
+    --green: #3a9944;
+    --blue: #3366cc;
+    --text: #e8e0cc;
+    --dim: #7a7060;
+    --white: #f4eedc;
+    --hp-color: #cc3333;
+    --mp-color: #3366cc;
+    --xp-color: #c8a84b;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; image-rendering:pixelated; }
+
+  body {
+    background: var(--black);
+    color: var(--text);
+    font-family: 'VT323', monospace;
+    font-size: 20px;
+    overflow: hidden;
+    user-select: none;
+    cursor: default;
+  }
+
+  #game-wrapper {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(123,92,204,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(200,168,75,0.04) 0%, transparent 50%),
+      var(--black);
+  }
+
+  #game-container {
+    width: 900px;
+    height: 600px;
+    position: relative;
+    border: 2px solid var(--border);
+    box-shadow: 0 0 60px rgba(123,92,204,0.2), inset 0 0 30px rgba(0,0,0,0.5);
+    overflow: hidden;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { position:absolute; inset:0; display:none; }
+  .screen.active { display:flex; }
+
+  /* ─── TITLE SCREEN ─── */
+  #title-screen {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--deep);
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(42,42,74,0.3) 31px, rgba(42,42,74,0.3) 32px),
+      repeating-linear-gradient(90deg, transparent, transparent 31px, rgba(42,42,74,0.15) 31px, rgba(42,42,74,0.15) 32px);
+    gap: 0;
+  }
+
+  #title-stars {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .star {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    background: var(--white);
+    animation: twinkle var(--d, 2s) var(--delay, 0s) infinite alternate;
+  }
+
+  @keyframes twinkle {
+    from { opacity: 0.1; }
+    to   { opacity: 0.9; }
+  }
+
+  #title-logo {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 28px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(200,168,75,0.8), 4px 4px 0 rgba(0,0,0,0.8);
+    text-align: center;
+    line-height: 1.6;
+    animation: titlePulse 3s ease-in-out infinite;
+    margin-bottom: 10px;
+    z-index: 1;
+  }
+
+  #title-sub {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    color: var(--accent2);
+    letter-spacing: 4px;
+    margin-bottom: 60px;
+    z-index: 1;
+  }
+
+  @keyframes titlePulse {
+    0%,100% { text-shadow: 0 0 20px rgba(200,168,75,0.8), 4px 4px 0 rgba(0,0,0,0.8); }
+    50%      { text-shadow: 0 0 40px rgba(200,168,75,1),   4px 4px 0 rgba(0,0,0,0.8); }
+  }
+
+  .title-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 1;
+  }
+
+  .menu-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    color: var(--text);
+    background: transparent;
+    border: 2px solid var(--border);
+    padding: 12px 40px;
+    cursor: pointer;
+    transition: all 0.1s;
+    position: relative;
+    letter-spacing: 2px;
+  }
+
+  .menu-btn::before {
+    content: '▶';
+    position: absolute;
+    left: 14px;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+
+  .menu-btn:hover, .menu-btn:focus {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(200,168,75,0.05);
+    box-shadow: 0 0 15px rgba(200,168,75,0.3);
+    outline: none;
+  }
+
+  .menu-btn:hover::before { opacity: 1; }
+  .menu-btn:active { transform: translateY(1px); }
+
+  /* ─── WORLD SCREEN ─── */
+  #world-screen {
+    flex-direction: column;
+    background: var(--black);
+  }
+
+  #world-canvas {
+    width: 640px;
+    height: 480px;
+    display: block;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+  }
+
+  /* ─── HUD ─── */
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 48px;
+    background: linear-gradient(to bottom, rgba(10,10,15,0.95), rgba(10,10,15,0.7));
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 20px;
+    z-index: 10;
+  }
+
+  .hud-name {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--accent);
+    margin-right: 8px;
+  }
+
+  .bar-wrap { display: flex; flex-direction: column; gap: 3px; }
+  .bar-label { font-size: 13px; color: var(--dim); }
+  .bar-outer {
+    width: 100px;
+    height: 10px;
+    background: #1a1a2a;
+    border: 1px solid var(--border);
+    position: relative;
+  }
+  .bar-inner {
+    height: 100%;
+    transition: width 0.3s;
+  }
+  .bar-inner.hp { background: linear-gradient(to right, #991111, #cc3333); }
+  .bar-inner.mp { background: linear-gradient(to right, #112299, #3366cc); }
+  .bar-inner.xp { background: linear-gradient(to right, #8a6600, #c8a84b); }
+
+  #hud-level {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--accent2);
+    margin-left: auto;
+  }
+
+  #hud-gold {
+    font-size: 16px;
+    color: var(--accent);
+  }
+
+  #hud-location {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    color: var(--dim);
+    margin-left: auto;
+  }
+
+  /* ─── MINIMAP ─── */
+  #minimap {
+    position: absolute;
+    top: 60px;
+    right: 10px;
+    width: 120px;
+    height: 120px;
+    border: 1px solid var(--border);
+    background: rgba(10,10,20,0.85);
+    z-index: 10;
+  }
+
+  /* ─── SIDE PANEL ─── */
+  #side-panel {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    width: 260px;
+    height: calc(100% - 48px);
+    background: rgba(10,10,20,0.9);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 8px;
+    z-index: 5;
+  }
+
+  .panel-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+  }
+
+  #message-log {
+    flex: 1;
+    overflow-y: auto;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--dim);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  #message-log .msg-new { color: var(--text); animation: msgFade 3s forwards; }
+  #message-log .msg-important { color: var(--accent); }
+  #message-log .msg-danger  { color: var(--red); }
+  #message-log .msg-good    { color: var(--green); }
+  #message-log .msg-magic   { color: var(--accent2); }
+
+  @keyframes msgFade { 0%,70%{color:var(--text)} 100%{color:var(--dim)} }
+
+  #controls-hint {
+    font-size: 14px;
+    color: var(--dim);
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+    line-height: 1.8;
+  }
+
+  /* ─── DIALOGUE BOX ─── */
+  #dialogue-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: flex-end;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  #dialogue-overlay.active {
+    display: flex;
+    pointer-events: all;
+  }
+
+  #dialogue-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.3);
+  }
+
+  #dialogue-box {
+    position: relative;
+    background: linear-gradient(to bottom, #0f0f1e, #0a0a14);
+    border: 2px solid var(--accent);
+    border-bottom: none;
+    margin: 0 20px;
+    padding: 16px 20px 20px;
+    min-height: 160px;
+    box-shadow: 0 -4px 30px rgba(200,168,75,0.2), inset 0 0 20px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #dialogue-speaker {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    border-bottom: 1px solid rgba(200,168,75,0.3);
+    padding-bottom: 8px;
+  }
+
+  #dialogue-portrait {
+    position: absolute;
+    right: 20px;
+    top: -60px;
+    width: 56px;
+    height: 56px;
+    border: 2px solid var(--accent);
+    background: var(--deep);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 0 10px rgba(200,168,75,0.3);
+  }
+
+  #dialogue-text {
+    font-size: 20px;
+    line-height: 1.6;
+    color: var(--white);
+    min-height: 60px;
+  }
+
+  #dialogue-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .choice-btn {
+    font-family: 'VT323', monospace;
+    font-size: 20px;
+    color: var(--text);
+    background: rgba(20,20,40,0.8);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.1s;
+    position: relative;
+  }
+
+  .choice-btn::before { content:'▷ '; color: var(--accent); }
+
+  .choice-btn:hover, .choice-btn.selected {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(200,168,75,0.08);
+    padding-left: 22px;
+  }
+
+  #dialogue-continue {
+    font-size: 15px;
+    color: var(--accent);
+    text-align: right;
+    animation: blink 1s step-end infinite;
+    cursor: pointer;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* ─── BATTLE SCREEN ─── */
+  #battle-screen {
+    flex-direction: column;
+    background: var(--deep);
+  }
+
+  #battle-arena {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 20px 40px 10px;
+    position: relative;
+    background:
+      radial-gradient(ellipse at 50% 80%, rgba(123,92,204,0.15) 0%, transparent 60%),
+      var(--deep);
+  }
+
+  .combatant {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .combatant-sprite {
+    font-size: 64px;
+    filter: drop-shadow(0 0 10px rgba(200,168,75,0.3));
+    transition: transform 0.1s;
+  }
+
+  .combatant-sprite.shake {
+    animation: shake 0.3s ease-in-out;
+  }
+
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-8px)}
+    75%{transform:translateX(8px)}
+  }
+
+  .combatant-sprite.flash {
+    animation: flash 0.4s ease-in-out;
+  }
+
+  @keyframes flash {
+    0%,100%{filter:drop-shadow(0 0 10px rgba(200,168,75,0.3))}
+    50%{filter:brightness(3) drop-shadow(0 0 20px white)}
+  }
+
+  .combatant-name {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--accent);
+  }
+
+  .combatant-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 160px;
+  }
+
+  .battle-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .battle-bar-outer {
+    flex: 1;
+    height: 12px;
+    background: #1a1a2a;
+    border: 1px solid var(--border);
+  }
+
+  .battle-bar-inner {
+    height: 100%;
+    transition: width 0.4s;
+  }
+
+  #battle-log {
+    height: 80px;
+    overflow-y: auto;
+    background: rgba(0,0,0,0.4);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 16px;
+    font-size: 18px;
+    line-height: 1.6;
+    scrollbar-width: thin;
+  }
+
+  #battle-actions {
+    height: 130px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px 16px;
+    background: rgba(10,10,20,0.9);
+  }
+
+  .battle-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    padding: 10px;
+    transition: all 0.1s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .battle-btn span.icon { font-size: 22px; }
+  .battle-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(200,168,75,0.05); }
+  .battle-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ─── MENU/INVENTORY SCREEN ─── */
+  #menu-screen {
+    flex-direction: column;
+    background: var(--deep);
+    border: 2px solid var(--border);
+  }
+
+  #menu-screen .menu-header {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0,0,0,0.3);
+  }
+
+  #menu-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.2);
+  }
+
+  .menu-tab {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    padding: 10px 16px;
+    cursor: pointer;
+    color: var(--dim);
+    border-right: 1px solid var(--border);
+    transition: all 0.1s;
+  }
+
+  .menu-tab.active, .menu-tab:hover { color: var(--accent); background: rgba(200,168,75,0.05); }
+
+  #menu-content {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  #menu-list {
+    width: 280px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 8px;
+    scrollbar-width: thin;
+  }
+
+  .menu-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    margin-bottom: 3px;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: all 0.1s;
+  }
+
+  .menu-item:hover, .menu-item.active {
+    border-color: var(--accent);
+    background: rgba(200,168,75,0.05);
+    color: var(--accent);
+  }
+
+  .menu-item .item-icon { font-size: 22px; width: 28px; text-align: center; }
+  .menu-item .item-count { margin-left: auto; color: var(--dim); font-size: 15px; }
+
+  #menu-detail {
+    flex: 1;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #menu-detail h3 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    color: var(--accent);
+  }
+
+  #menu-detail p { font-size: 18px; line-height: 1.6; color: var(--dim); }
+  #menu-detail .stat-row { display: flex; justify-content: space-between; font-size: 17px; }
+  #menu-detail .stat-val { color: var(--green); }
+
+  .action-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    padding: 10px 20px;
+    background: var(--accent);
+    color: var(--black);
+    border: none;
+    cursor: pointer;
+    margin-top: auto;
+    align-self: flex-start;
+    transition: all 0.1s;
+  }
+
+  .action-btn:hover { background: var(--white); }
+  .action-btn.danger { background: var(--red); color: var(--white); }
+
+  /* ─── MAP SCREEN ─── */
+  #map-screen {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--deep);
+  }
+
+  #map-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+
+  #world-map {
+    width: 600px;
+    height: 450px;
+    border: 2px solid var(--border);
+    position: relative;
+    background:
+      radial-gradient(ellipse at 40% 60%, rgba(34,68,20,0.4) 0%, transparent 50%),
+      radial-gradient(ellipse at 70% 30%, rgba(20,40,80,0.3) 0%, transparent 40%),
+      radial-gradient(ellipse at 20% 20%, rgba(80,60,20,0.3) 0%, transparent 40%),
+      #0a100a;
+    image-rendering: pixelated;
+  }
+
+  .map-location {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  .map-location:hover { transform: scale(1.2); }
+
+  .map-dot {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--accent);
+    background: var(--deep);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+  }
+
+  .map-dot.current { background: var(--accent); animation: mapPulse 1s ease-in-out infinite; }
+  .map-dot.locked { border-color: var(--dim); opacity: 0.4; }
+
+  @keyframes mapPulse { 0%,100%{box-shadow:0 0 0 0 rgba(200,168,75,0.6)} 50%{box-shadow:0 0 0 6px rgba(200,168,75,0)} }
+
+  .map-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* ─── DAMAGE NUMBERS ─── */
+  .dmg-num {
+    position: absolute;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    pointer-events: none;
+    animation: dmgFloat 1s ease-out forwards;
+    z-index: 100;
+  }
+
+  @keyframes dmgFloat {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-60px); opacity: 0; }
+  }
+
+  /* ─── TRANSITION ─── */
+  #transition-overlay {
+    position: absolute;
+    inset: 0;
+    background: black;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+
+  #transition-overlay.fade-in { opacity: 1; pointer-events: all; }
+
+  /* ─── NOTIFICATION ─── */
+  #notification {
+    position: absolute;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10,10,20,0.95);
+    border: 1px solid var(--accent);
+    padding: 10px 20px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--accent);
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 0 20px rgba(200,168,75,0.3);
+  }
+
+  #notification.show { opacity: 1; }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* ─── GAME CANVAS ─── */
+  #world-canvas {
+    position: absolute;
+    top: 48px;
+    left: 0;
+    width: 640px;
+    height: calc(100% - 48px);
+  }
+
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+<div id="game-container">
+
+  <!-- TITLE SCREEN -->
+  <div id="title-screen" class="screen active">
+    <div id="title-stars"></div>
+    <div id="title-logo">ASCHERWALD<br>CHRONICLES</div>
+    <div id="title-sub">EIN PIXEL-ROLLENSPIEL</div>
+    <div class="title-menu">
+      <button class="menu-btn" onclick="startNewGame()">NEUES SPIEL</button>
+      <button class="menu-btn" onclick="loadGame()">LADEN</button>
+      <button class="menu-btn" onclick="showCredits()">CREDITS</button>
+    </div>
+  </div>
+
+  <!-- WORLD SCREEN -->
+  <div id="world-screen" class="screen">
+    <!-- HUD -->
+    <div id="hud">
+      <span class="hud-name" id="hud-name">HELD</span>
+      <div class="bar-wrap">
+        <span class="bar-label">HP</span>
+        <div class="bar-outer"><div class="bar-inner hp" id="hud-hp" style="width:100%"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <span class="bar-label">MP</span>
+        <div class="bar-outer"><div class="bar-inner mp" id="hud-mp" style="width:100%"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <span class="bar-label">XP</span>
+        <div class="bar-outer"><div class="bar-inner xp" id="hud-xp" style="width:0%"></div></div>
+      </div>
+      <span id="hud-level">LV 1</span>
+      <span id="hud-gold">💰 0</span>
+      <span id="hud-location">ASCHERWALD</span>
+    </div>
+    <!-- Canvas -->
+    <canvas id="world-canvas" width="640" height="552"></canvas>
+    <!-- Side Panel -->
+    <div id="side-panel">
+      <div class="panel-title">📜 EREIGNISSE</div>
+      <div id="message-log"></div>
+      <div id="controls-hint">
+        ⬆⬇⬅➡ Bewegen<br>
+        E · Interagieren<br>
+        I · Inventar<br>
+        M · Weltkarte<br>
+        ESC · Menü
+      </div>
+    </div>
+  </div>
+
+  <!-- BATTLE SCREEN -->
+  <div id="battle-screen" class="screen">
+    <div id="battle-arena">
+      <div class="combatant" id="player-combatant">
+        <div class="combatant-sprite" id="player-sprite">🧙</div>
+        <div class="combatant-name" id="player-battle-name">HELD</div>
+        <div class="combatant-bars">
+          <div class="battle-bar-row">
+            <span style="color:var(--red);font-size:13px">HP</span>
+            <div class="battle-bar-outer"><div class="battle-bar-inner" id="b-player-hp" style="background:linear-gradient(to right,#991111,#cc3333);width:100%"></div></div>
+            <span id="b-player-hp-txt" style="font-size:14px;color:var(--dim)">100/100</span>
+          </div>
+          <div class="battle-bar-row">
+            <span style="color:var(--blue);font-size:13px">MP</span>
+            <div class="battle-bar-outer"><div class="battle-bar-inner" id="b-player-mp" style="background:linear-gradient(to right,#112299,#3366cc);width:100%"></div></div>
+            <span id="b-player-mp-txt" style="font-size:14px;color:var(--dim)">40/40</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-family:'Press Start 2P';font-size:16px;color:var(--accent2);text-shadow:0 0 10px var(--accent2)">⚔️<br>VS</div>
+
+      <div class="combatant" id="enemy-combatant">
+        <div class="combatant-sprite" id="enemy-sprite">👹</div>
+        <div class="combatant-name" id="enemy-battle-name">FEIND</div>
+        <div class="combatant-bars">
+          <div class="battle-bar-row">
+            <span style="color:var(--red);font-size:13px">HP</span>
+            <div class="battle-bar-outer"><div class="battle-bar-inner" id="b-enemy-hp" style="background:linear-gradient(to right,#991111,#cc3333);width:100%"></div></div>
+            <span id="b-enemy-hp-txt" style="font-size:14px;color:var(--dim)">50/50</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="battle-log"></div>
+
+    <div id="battle-actions">
+      <button class="battle-btn" onclick="battleAction('attack')">
+        <span class="icon">⚔️</span>ANGRIFF
+      </button>
+      <button class="battle-btn" onclick="battleAction('magic')">
+        <span class="icon">✨</span>MAGIE
+      </button>
+      <button class="battle-btn" onclick="battleAction('item')">
+        <span class="icon">🧪</span>ITEM
+      </button>
+      <button class="battle-btn" onclick="battleAction('flee')">
+        <span class="icon">💨</span>FLIEHEN
+      </button>
+    </div>
+  </div>
+
+  <!-- MENU SCREEN -->
+  <div id="menu-screen" class="screen">
+    <div class="menu-header">
+      <span>📋 MENÜ</span>
+      <button style="font-family:'Press Start 2P';font-size:8px;background:transparent;border:1px solid var(--border);color:var(--dim);padding:6px 10px;cursor:pointer" onclick="closeMenu()">✕ SCHLIEẞEN</button>
+    </div>
+    <div id="menu-tabs">
+      <div class="menu-tab active" onclick="switchTab('inventory')">🎒 INVENTAR</div>
+      <div class="menu-tab" onclick="switchTab('skills')">⚡ FÄHIGKEITEN</div>
+      <div class="menu-tab" onclick="switchTab('quests')">📜 QUESTS</div>
+      <div class="menu-tab" onclick="switchTab('stats')">📊 STATUS</div>
+    </div>
+    <div id="menu-content">
+      <div id="menu-list"></div>
+      <div id="menu-detail"><p style="color:var(--dim);margin-top:20px">Wähle ein Item aus der Liste.</p></div>
+    </div>
+  </div>
+
+  <!-- MAP SCREEN -->
+  <div id="map-screen" class="screen">
+    <div id="map-title">🗺 WELTKARTE</div>
+    <div id="world-map"></div>
+    <button style="font-family:'Press Start 2P';font-size:8px;background:transparent;border:1px solid var(--border);color:var(--dim);padding:8px 16px;cursor:pointer;margin-top:16px" onclick="closeMap()">✕ SCHLIESSEN</button>
+  </div>
+
+  <!-- DIALOGUE OVERLAY -->
+  <div id="dialogue-overlay">
+    <div id="dialogue-backdrop"></div>
+    <div id="dialogue-box">
+      <div id="dialogue-portrait">🧙</div>
+      <div id="dialogue-speaker">???</div>
+      <div id="dialogue-text"></div>
+      <div id="dialogue-choices"></div>
+      <div id="dialogue-continue" onclick="advanceDialogue()">▼ WEITER [E]</div>
+    </div>
+  </div>
+
+  <!-- TRANSITION -->
+  <div id="transition-overlay"></div>
+
+  <!-- NOTIFICATION -->
+  <div id="notification" id="notification"></div>
+
+</div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  ASCHERWALD CHRONICLES — Complete RPG Engine
+// ════════════════════════════════════════════════════════════
+
+// ── GAME STATE ──────────────────────────────────────────────
+const GS = {
+  player: {
+    name: 'Elara',
+    x: 8, y: 8,
+    hp: 100, maxHp: 100,
+    mp: 40, maxMp: 40,
+    atk: 15, def: 8, spd: 10, mag: 20,
+    level: 1, xp: 0, xpNext: 100,
+    gold: 30,
+    sprite: '🧙',
+    inventory: [
+      { id:'potion', count:3 },
+      { id:'ether', count:1 },
+    ],
+    equip: { weapon:'wooden_staff', armor:'cloth_robe' },
+    skills: ['fireball', 'heal', 'lightning'],
+    quests: [],
+    flags: {},
+    location: 'ascherwald_village',
+    visitedMaps: ['ascherwald_village'],
+  },
+  currentMap: null,
+  currentDialogue: null,
+  dialogueQueue: [],
+  battleState: null,
+  screen: 'title',
+  prevScreen: null,
+  keys: {},
+  lastMove: 0,
+  animFrame: 0,
+  particles: [],
+};
+
+// ── ITEM DATABASE ───────────────────────────────────────────
+const ITEMS = {
+  potion:       { name:'Heiltrank',       icon:'🧪', type:'consumable', effect:{hp:50},  desc:'Stellt 50 HP wieder her. Riecht nach Wildkräutern.', value:30 },
+  ether:        { name:'Äther',           icon:'💧', type:'consumable', effect:{mp:20},  desc:'Stellt 20 MP wieder her. Schimmert bläulich.', value:40 },
+  elixir:       { name:'Elixier',         icon:'✨', type:'consumable', effect:{hp:100,mp:50}, desc:'Stellt HP und MP vollständig wieder her.', value:150 },
+  antidote:     { name:'Gegengift',       icon:'🌿', type:'consumable', effect:{status:'poison'}, desc:'Heilt Vergiftung.', value:25 },
+  bread:        { name:'Schwarzbrot',     icon:'🍞', type:'consumable', effect:{hp:15},  desc:'Einfaches Brot aus Ascherwald. Sättigt.', value:5 },
+  smoke_bomb:   { name:'Rauchbombe',      icon:'💣', type:'consumable', effect:{flee:1}, desc:'Ermöglicht sofortige Flucht aus jedem Kampf.', value:60 },
+  fire_scroll:  { name:'Feuerrolle',      icon:'📜', type:'consumable', effect:{dmg:60, type:'fire'}, desc:'Einmalige mächtige Feuerzauberrolle.', value:80 },
+  key_iron:     { name:'Eisenschlüssel',  icon:'🗝',  type:'key',       desc:'Ein rostiger Schlüssel. Wozu gehört er?', value:0 },
+  key_crystal:  { name:'Kristallschlüssel',icon:'💎',type:'key',       desc:'Ein leuchtender Kristallschlüssel.', value:0 },
+  map_fragment: { name:'Kartenfragment',  icon:'🗺',  type:'quest',     desc:'Ein zerrissenes Stück einer alten Karte.', value:0 },
+  amulet_old:   { name:'Altes Amulett',   icon:'📿', type:'quest',     desc:'Ein Amulett mit einer fremden Inschrift.', value:0 },
+  wolf_pelt:    { name:'Wolfspelz',       icon:'🐺', type:'material',  desc:'Der Pelz eines Waldwolfs. Wertvoll für Händler.', value:20 },
+  goblin_ear:   { name:'Koboldsohrlöffel',icon:'👂', type:'material',  desc:'Beweis eines erlegten Kobolds.', value:15 },
+  mushroom_red: { name:'Roter Pilz',      icon:'🍄', type:'material',  desc:'Ein giftiger roter Waldpilz.', value:10 },
+  crystal_shard:{ name:'Kristallsplitter',icon:'💎', type:'material',  desc:'Ein Splitter kristalliner Magie.', value:35 },
+  ancient_coin: { name:'Uralte Münze',    icon:'🪙', type:'material',  desc:'Eine Münze aus einer vergessenen Ära.', value:50 },
+  wooden_staff: { name:'Holzstab',        icon:'🪄', type:'weapon', atk:5, mag:8,  desc:'Ein einfacher Zauberstab.', value:50 },
+  iron_sword:   { name:'Eisenschwert',    icon:'⚔️',  type:'weapon', atk:15, mag:0,  desc:'Ein verlässliches Schwert.', value:120 },
+  flame_rod:    { name:'Flammenrute',     icon:'🔥', type:'weapon', atk:8, mag:20,  desc:'Verstärkt Feuerzauber erheblich.', value:300 },
+  cloth_robe:   { name:'Stoffrobe',       icon:'👗', type:'armor', def:3, desc:'Leichte Magierschutzrobe.', value:40 },
+  leather_armor:{ name:'Lederrüstung',    icon:'🛡',  type:'armor', def:10, desc:'Solider Lederbrustschutz.', value:100 },
+  mage_cloak:   { name:'Magierumhang',    icon:'🧥', type:'armor', def:6, mag:10, desc:'Verstärkt magische Kräfte.', value:200 },
+};
+
+// ── SKILL DATABASE ──────────────────────────────────────────
+const SKILLS = {
+  fireball:  { name:'Feuerball',    icon:'🔥', cost:8,  power:40, type:'fire',  target:'enemy',  desc:'Schleudert eine Feuerkugel (40 Schaden).' },
+  heal:      { name:'Heilung',      icon:'💚', cost:10, power:40, type:'heal',  target:'self',   desc:'Stellt 40 HP wieder her.' },
+  lightning: { name:'Blitz',        icon:'⚡', cost:12, power:55, type:'thunder',target:'enemy', desc:'Trifft den Feind mit Blitzen (55 Schaden).' },
+  ice_lance: { name:'Eislanzen',    icon:'❄️', cost:10, power:45, type:'ice',   target:'enemy',  desc:'Eiskalte Lanze (45 Schaden, kann verlangsamen).' },
+  shield:    { name:'Magischer Schild',icon:'🛡',cost:8, power:0, type:'buff', target:'self',   desc:'Erhöht Verteidigung für 3 Runden.' },
+  drain:     { name:'Lebensraub',   icon:'🩸', cost:15, power:35, type:'dark',  target:'enemy',  desc:'Saugt HP vom Feind (35 Schaden + heilt).' },
+};
+
+// ── ENEMY DATABASE ──────────────────────────────────────────
+const ENEMIES = {
+  wolf: {
+    name:'Waldwolf', sprite:'🐺', hp:45, maxHp:45,
+    atk:12, def:5, speed:9,
+    xp:20, gold:8,
+    drops:[{id:'wolf_pelt',chance:0.6},{id:'potion',chance:0.2}],
+    attacks:['Biss','Klauen','Heulen'],
+    intro:'Ein hungriger Waldwolf tritt aus den Schatten!',
+  },
+  goblin: {
+    name:'Kobold', sprite:'👺', hp:30, maxHp:30,
+    atk:10, def:4, speed:12,
+    xp:15, gold:12,
+    drops:[{id:'goblin_ear',chance:0.7},{id:'bread',chance:0.3}],
+    attacks:['Dolchstich','Diebstahl','Stampfen'],
+    intro:'Ein frecher Kobold springt aus dem Gebüsch!',
+  },
+  skeleton: {
+    name:'Skelett', sprite:'💀', hp:55, maxHp:55,
+    atk:14, def:8, speed:7,
+    xp:30, gold:18,
+    drops:[{id:'ancient_coin',chance:0.4},{id:'crystal_shard',chance:0.3}],
+    attacks:['Knochenhieb','Schädelwurf','Totenbeschwörung'],
+    intro:'Ein uraltes Skelett erhebt sich aus dem Boden!',
+  },
+  dark_mage: {
+    name:'Dunkler Magier', sprite:'🧟', hp:70, maxHp:70,
+    atk:8, def:6, speed:8,
+    xp:50, gold:35,
+    drops:[{id:'ether',chance:0.5},{id:'crystal_shard',chance:0.5}],
+    attacks:['Schattenpfeil','Fluch','Lebensraub'],
+    intro:'Ein dunkler Magier materialisiert aus dem Nichts!',
+  },
+  troll: {
+    name:'Sumpftroll', sprite:'👾', hp:120, maxHp:120,
+    atk:22, def:15, speed:4,
+    xp:80, gold:50,
+    drops:[{id:'potion',chance:0.6},{id:'leather_armor',chance:0.1}],
+    attacks:['Keulenhieb','Erdstoß','Regeneration'],
+    intro:'Ein riesiger Sumpftroll blockiert den Weg!',
+  },
+  fire_spirit: {
+    name:'Feuergeist', sprite:'🔥', hp:65, maxHp:65,
+    atk:18, def:4, speed:14,
+    xp:60, gold:40,
+    drops:[{id:'crystal_shard',chance:0.6},{id:'fire_scroll',chance:0.2}],
+    attacks:['Flammenstoß','Funkenregen','Feuerwall'],
+    intro:'Ein lodernder Feuergeist erscheint!',
+  },
+  boss_golem: {
+    name:'Steingolm', sprite:'🗿', hp:200, maxHp:200,
+    atk:28, def:20, speed:5,
+    xp:150, gold:100,
+    drops:[{id:'elixir',chance:1},{id:'key_crystal',chance:1}],
+    attacks:['Erderschütterung','Steinschlag','Festung'],
+    intro:'Der mächtige Steingolm erwacht zum Leben! Die Erde bebt!',
+    isBoss: true,
+  },
+};
+
+// ── MAP DATABASE ─────────────────────────────────────────────
+// Tile: 0=floor,1=wall,2=water,3=grass,4=tree,5=door,6=stairs,7=chest,8=NPC,9=enemy_spawn,10=special
+const MAPS = {
+  ascherwald_village: {
+    name: 'Ascherwald',
+    tileset: 'village',
+    music: '♪ Dorfmelodie',
+    width: 20, height: 16,
+    tiles: [
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+      1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,
+      1,3,1,1,3,3,3,3,3,3,3,3,3,3,1,1,3,3,3,1,
+      1,3,1,0,5,3,3,3,3,3,3,3,3,5,1,0,1,3,3,1,
+      1,3,1,0,1,3,3,3,3,3,3,3,3,1,0,0,1,3,3,1,
+      1,3,1,1,1,3,8,3,3,3,3,8,3,1,1,1,1,3,3,1,
+      1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,
+      1,3,3,3,3,3,3,0,0,0,0,3,3,3,3,3,3,3,3,1,
+      1,3,8,3,3,3,3,0,7,0,0,3,3,3,8,3,3,3,3,1,
+      1,3,3,3,3,3,3,0,0,0,0,3,3,3,3,3,3,3,3,1,
+      1,3,3,1,1,5,1,3,3,3,3,3,3,3,3,3,3,3,3,1,
+      1,3,3,1,0,0,1,3,3,3,3,3,3,3,3,8,3,3,3,1,
+      1,3,3,1,0,0,1,3,3,3,3,3,3,3,3,3,3,3,3,1,
+      1,3,3,1,1,1,1,3,3,3,3,3,3,3,3,3,3,3,3,1,
+      1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,6,1,
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+    ],
+    npcs: [
+      { id:'innkeeper', x:6, y:5, sprite:'👴', name:'Gastwirt Hendrick' },
+      { id:'merchant', x:11, y:5, sprite:'🧝', name:'Händlerin Mira' },
+      { id:'elder', x:2, y:8, sprite:'🧙‍♂️', name:'Dorfältester Tobias' },
+      { id:'guard', x:14, y:8, sprite:'⚔️', name:'Wächter Bruno' },
+      { id:'child', x:15, y:11, sprite:'👦', name:'Kind Leon' },
+    ],
+    chests: [{ x:8, y:8, items:[{id:'potion',count:2},{id:'ancient_coin',count:1}], opened:false }],
+    enemies: [],
+    connections: [
+      { x:18, y:14, to:'dark_forest', toX:1, toY:8, label:'Dunkler Wald' },
+      { x:4, y:3, to:'village_inn', toX:3, toY:6, label:'Zum Gasthaus' },
+      { x:13, y:3, to:'village_shop', toX:3, toY:6, label:'Zum Laden' },
+      { x:5, y:10, to:'village_church', toX:3, toY:6, label:'Zur Kirche' },
+    ],
+  },
+  dark_forest: {
+    name: 'Dunkler Wald',
+    tileset: 'forest',
+    music: '♪ Waldklänge',
+    width: 20, height: 16,
+    tiles: [
+      4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,
+      4,3,3,3,4,4,3,3,3,3,3,3,4,4,3,3,3,3,3,4,
+      4,3,4,3,3,3,3,4,3,3,3,3,3,4,3,3,3,3,3,4,
+      4,3,3,3,3,3,3,3,3,9,3,3,3,3,3,3,3,3,3,4,
+      4,3,3,9,3,3,3,3,3,3,3,3,3,3,3,9,3,3,3,4,
+      4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,
+      4,3,3,3,3,3,3,4,4,3,3,4,4,3,3,3,3,3,3,4,
+      4,3,3,3,3,9,3,3,3,3,3,3,3,3,3,3,9,3,3,4,
+      4,3,4,3,3,3,3,3,3,7,3,3,3,3,3,3,3,3,3,4,
+      4,3,3,3,9,3,3,3,3,3,3,3,3,9,3,3,3,3,3,4,
+      4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,
+      4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,
+      4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,4,
+      4,3,3,9,3,3,3,3,3,3,3,3,3,3,9,3,3,3,3,4,
+      4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,6,4,
+      4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,
+    ],
+    npcs: [
+      { id:'hermit', x:12, y:6, sprite:'🧝‍♀️', name:'Einsiedlerin Serafine' },
+      { id:'ranger', x:5, y:11, sprite:'🏹', name:'Waldläufer Kurtis' },
+    ],
+    chests: [{ x:9, y:8, items:[{id:'wolf_pelt',count:2},{id:'potion',count:1}], opened:false }],
+    enemies: ['wolf','goblin','wolf','goblin','goblin'],
+    connections: [
+      { x:1, y:8, to:'ascherwald_village', toX:17, toY:13, label:'Nach Ascherwald' },
+      { x:18, y:14, to:'ruins', toX:1, toY:8, label:'Zu den Ruinen' },
+    ],
+  },
+  ruins: {
+    name: 'Altes Ruinenfeld',
+    tileset: 'ruins',
+    music: '♪ Ruinen der Zeit',
+    width: 20, height: 16,
+    tiles: [
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+      1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
+      1,0,9,0,0,0,0,9,0,0,0,0,9,0,0,0,0,9,0,1,
+      1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
+      1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,9,0,0,0,0,0,0,9,9,0,0,0,0,0,0,9,0,1,
+      1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,7,0,0,7,0,0,0,0,0,0,0,1,
+      1,0,9,0,0,0,0,0,0,9,0,0,0,0,0,0,9,0,0,1,
+      1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,
+      1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
+      1,0,9,0,0,0,0,9,0,0,0,0,9,0,0,0,0,9,0,1,
+      1,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,1,
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+    ],
+    npcs: [
+      { id:'ghost', x:9, y:13, sprite:'👻', name:'Geist des Alten Königs' },
+    ],
+    chests: [
+      { x:8, y:8, items:[{id:'crystal_shard',count:2},{id:'ether',count:1}], opened:false },
+      { x:11, y:8, items:[{id:'map_fragment',count:1},{id:'ancient_coin',count:3}], opened:false },
+    ],
+    enemies: ['skeleton','dark_mage','skeleton','skeleton','goblin'],
+    connections: [
+      { x:1, y:8, to:'dark_forest', toX:17, toY:13, label:'Zum Wald' },
+      { x:18, y:14, to:'dungeon', toX:1, toY:8, label:'Zum Verlies' },
+    ],
+  },
+  dungeon: {
+    name: 'Das Verlies',
+    tileset: 'dungeon',
+    music: '♪ Tiefen des Verlieses',
+    width: 20, height: 16,
+    tiles: [
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+      1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
+      1,0,1,1,0,1,0,1,1,9,1,1,0,1,1,0,1,9,0,1,
+      1,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,1,0,0,1,
+      1,0,0,0,1,1,0,1,0,9,0,1,0,1,1,0,1,0,1,1,
+      1,1,0,1,1,0,0,0,0,0,0,0,0,0,1,1,0,1,0,1,
+      1,0,0,0,0,0,9,0,0,0,0,9,0,0,0,0,0,0,0,1,
+      1,0,1,0,1,0,0,0,0,7,0,0,0,0,1,0,1,0,1,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,1,0,1,0,9,0,0,0,0,0,0,0,9,0,1,0,1,1,1,
+      1,0,0,0,0,0,0,9,0,0,0,9,0,0,0,0,0,0,0,1,
+      1,0,1,0,1,0,0,0,0,7,0,0,0,0,1,0,1,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,1,1,0,1,9,0,0,0,0,0,0,0,9,0,1,0,1,1,1,
+      1,0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0,0,1,
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+    ],
+    npcs: [],
+    chests: [
+      { x:9, y:7, items:[{id:'potion',count:3},{id:'iron_sword',count:1}], opened:false },
+      { x:9, y:11, items:[{id:'elixir',count:1},{id:'flame_rod',count:1}], opened:false },
+    ],
+    enemies: ['troll','dark_mage','skeleton','fire_spirit','troll'],
+    bossSpawn: { x:9, y:14, enemy:'boss_golem', triggered:false },
+    connections: [
+      { x:1, y:8, to:'ruins', toX:17, toY:13, label:'Zu den Ruinen' },
+    ],
+  },
+  village_inn: {
+    name: 'Gasthof "Zum Silbermond"',
+    tileset: 'interior',
+    music: '♪ Gemütliche Melodie',
+    width: 14, height: 10,
+    tiles: [
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,2,2,0,0,0,0,2,2,0,0,1,
+      1,0,0,2,2,0,8,0,0,2,2,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,8,0,0,0,0,0,0,0,0,8,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,5,0,0,0,0,0,0,1,
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+    ],
+    npcs: [
+      { id:'innkeeper2', x:6, y:3, sprite:'👴', name:'Gastwirt Hendrick' },
+      { id:'bard', x:2, y:6, sprite:'🎸', name:'Barde Florian' },
+      { id:'traveler', x:11, y:6, sprite:'🧳', name:'Reisender Orek' },
+    ],
+    chests: [],
+    enemies: [],
+    connections: [
+      { x:6, y:8, to:'ascherwald_village', toX:4, toY:4, label:'Nach draußen' },
+    ],
+  },
+  village_shop: {
+    name: 'Miras Handlung',
+    tileset: 'interior',
+    music: '♪ Marktplatz',
+    width: 14, height: 10,
+    tiles: [
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,1,1,1,1,1,1,1,1,0,0,1,
+      1,0,0,1,0,0,0,0,0,0,1,0,0,1,
+      1,0,0,0,0,8,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,5,0,0,0,0,0,0,1,
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+    ],
+    npcs: [
+      { id:'shopkeeper', x:5, y:5, sprite:'🧝', name:'Händlerin Mira' },
+    ],
+    chests: [],
+    enemies: [],
+    connections: [
+      { x:6, y:8, to:'ascherwald_village', toX:14, toY:4, label:'Nach draußen' },
+    ],
+  },
+  village_church: {
+    name: 'Tempel des Lichts',
+    tileset: 'interior',
+    music: '♪ Heilige Stille',
+    width: 14, height: 10,
+    tiles: [
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,2,2,0,0,0,0,0,1,
+      1,0,0,0,0,0,2,2,0,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,8,0,0,0,0,0,0,1,
+      1,0,0,0,0,0,0,0,0,0,0,0,0,1,
+      1,0,8,0,0,0,0,0,0,0,8,0,0,1,
+      1,0,0,0,0,0,5,0,0,0,0,0,0,1,
+      1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+    ],
+    npcs: [
+      { id:'priest', x:6, y:5, sprite:'⛪', name:'Priester Ambrosius' },
+      { id:'nun', x:2, y:7, sprite:'🙏', name:'Schwester Evelyne' },
+      { id:'knight', x:10, y:7, sprite:'🛡️', name:'Ritter Dalek' },
+    ],
+    chests: [],
+    enemies: [],
+    connections: [
+      { x:6, y:8, to:'ascherwald_village', toX:4, toY:11, label:'Nach draußen' },
+    ],
+  },
+};
+
+// ── DIALOGUE DATABASE ─────────────────────────────────────────
+const DIALOGUES = {
+  // === GASTHAUS ===
+  innkeeper: [
+    {
+      id:'inn_greet', speaker:'Hendrick', portrait:'👴',
+      lines:[
+        'Willkommen im Gasthof "Zum Silbermond", junger Magier!',
+        'Ich bin Hendrick, der Wirt. Wir haben ein gutes Bett und noch besseres Bier.',
+        'Die Zeiten sind unruhig... Immer mehr Monster tauchen im Wald auf.',
+      ],
+      choices:[
+        { text:'Ich möchte rasten.', action:'rest' },
+        { text:'Habt Ihr Informationen?', next:'inn_info' },
+        { text:'Was geht hier vor?', next:'inn_story' },
+        { text:'Tschüss.', action:'close' },
+      ],
+    },
+    {
+      id:'inn_info', speaker:'Hendrick', portrait:'👴',
+      lines:[
+        'Gerüchten zufolge leuchtet das alte Verlies im Osten neuerdings von innen.',
+        'Niemand traut sich mehr in die Ruinen. Zwei Jäger kamen nicht zurück.',
+        'Der Dorfälteste Tobias weiß mehr. Er erforscht die alten Inschriften.',
+      ],
+      choices:[
+        { text:'Danke für den Hinweis.', action:'close' },
+        { text:'Und das Verlies?', next:'inn_dungeon' },
+      ],
+    },
+    {
+      id:'inn_dungeon', speaker:'Hendrick', portrait:'👴',
+      lines:[
+        'Das Verlies... schon mein Großvater warnte davor.',
+        'Es soll ein uralter Golem darin schlafen. Wenn er erwacht — Gott steh uns bei.',
+        'Ihr seid tapfer, aber seid vorsichtig. Nehmt Vorräte mit.',
+      ],
+      choices:[{ text:'Ich werde vorsichtig sein.', action:'close' }],
+    },
+    {
+      id:'inn_story', speaker:'Hendrick', portrait:'👴',
+      lines:[
+        'Vor drei Monaten begann es. Der Wald verdunkelte sich.',
+        'Die Bäume flüstern nachts. Kinder hören Stimmen.',
+        'Manche sagen, jemand hat das Siegel der alten Könige gebrochen.',
+        'Das Siegel hielt einen uralten Fluch zurück... und nun ist er frei.',
+      ],
+      choices:[
+        { text:'Das klingt gefährlich.', next:'inn_danger' },
+        { text:'Wer könnte das getan haben?', next:'inn_who' },
+      ],
+    },
+    {
+      id:'inn_danger', speaker:'Hendrick', portrait:'👴',
+      lines:[
+        'Gefährlich? Das ist noch untertrieben!',
+        'Letzte Woche wurde der Müller beim Brunnen von einem Skelett angegriffen.',
+        'Wir haben die Wachen verdoppelt, aber was nützen Speere gegen Untote?',
+      ],
+      choices:[{ text:'Ich werde helfen.', action:'close', flag:'hero_pledge' }],
+    },
+    {
+      id:'inn_who', speaker:'Hendrick', portrait:'👴',
+      lines:[
+        'Der dunkle Magier Valdris. Sein Name wird nur geflüstert.',
+        'Er kam vor einem Jahr in unser Dorf, sah sich die alten Ruinen an...',
+        '...und verschwand wieder. Kurz danach begann das Unheil.',
+      ],
+      choices:[{ text:'Valdris...', action:'close', flag:'know_valdris' }],
+    },
+    {
+      id:'innkeeper2', speaker:'Hendrick', portrait:'👴',
+      lines:[
+        'Ah, Ihr seid im Gasthaus! Eine Rast kostet 20 Gold.',
+        'Eine Nacht hier und Ihr fühlt Euch wie neu geboren.',
+      ],
+      choices:[
+        { text:'Ja, ich möchte rasten. (20 Gold)', action:'rest_pay' },
+        { text:'Nein danke.', action:'close' },
+      ],
+    },
+  ],
+
+  merchant: [
+    {
+      id:'merchant_greet', speaker:'Mira', portrait:'🧝',
+      lines:[
+        'Oh, ein Abenteurer! Genau die Art Kundschaft, die ich liebe.',
+        'Ich handle mit allem, was ein tapferer Held braucht. Nehmt Euch Zeit.',
+      ],
+      choices:[
+        { text:'Zeig mir Eure Waren.', action:'shop' },
+        { text:'Ich möchte verkaufen.', action:'sell' },
+        { text:'Nur ein Gespräch.', next:'merchant_talk' },
+        { text:'Tschüss.', action:'close' },
+      ],
+    },
+    {
+      id:'merchant_talk', speaker:'Mira', portrait:'🧝',
+      lines:[
+        'Ich komme ursprünglich aus der Hauptstadt Eldaris. Wunderschöne Stadt.',
+        'Als die dunklen Zeichen begannen, floh ich hierher. Ein Fehler, wie ich jetzt denke.',
+        'Aber Ascherwald ist irgendwie... heimelig. Ich bleibe vorerst.',
+      ],
+      choices:[
+        { text:'Was für dunkle Zeichen?', next:'merchant_signs' },
+        { text:'Erzähl mir von Eldaris.', next:'merchant_city' },
+        { text:'Interessant.', action:'close' },
+      ],
+    },
+    {
+      id:'merchant_signs', speaker:'Mira', portrait:'🧝',
+      lines:[
+        'In Eldaris erschienen schwarze Kristalle. Aus dem Nichts.',
+        'Sie korruptierten alles in ihrer Nähe. Menschen, Tiere... sogar Steine.',
+        'Die Königsgarde versiegelte die Stadt. Ich entkam gerade noch.',
+      ],
+      choices:[
+        { text:'Schwarze Kristalle...', next:'merchant_crystal' },
+        { text:'Das ist erschreckend.', action:'close' },
+      ],
+    },
+    {
+      id:'merchant_crystal', speaker:'Mira', portrait:'🧝',
+      lines:[
+        'Ich habe einen kleinen mitgenommen. Dumme Idee, ich weiß.',
+        'Aber er ist nützlich als Referenz. Falls Ihr solche findet — vernichtet sie.',
+        'Sie ziehen Untote an wie Licht die Motten.',
+      ],
+      choices:[{ text:'Ich werde es bedenken.', action:'close', flag:'know_crystals' }],
+    },
+    {
+      id:'merchant_city', speaker:'Mira', portrait:'🧝',
+      lines:[
+        'Eldaris! Die Türme aus weißem Marmor, die Märkte, der Hafen...',
+        'Der König Aldric der Weise herrschte gerecht. Ob er noch lebt?',
+        'Wenn dieser Fluch sich ausbreitet, könnte ganz Eldaris fallen.',
+      ],
+      choices:[{ text:'Ich hoffe, die Stadt steht noch.', action:'close' }],
+    },
+  ],
+
+  shopkeeper: [
+    {
+      id:'shop_greet', speaker:'Mira', portrait:'🧝',
+      lines:['Willkommen in meiner Handlung! Was darf es sein?'],
+      choices:[
+        { text:'Kaufen', action:'shop' },
+        { text:'Verkaufen', action:'sell' },
+        { text:'Tschüss', action:'close' },
+      ],
+    },
+  ],
+
+  elder: [
+    {
+      id:'elder_greet', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Ah, Elara. Gut, dass Ihr gekommen seid. Ich habe auf jemanden wie Euch gewartet.',
+        'Die alten Inschriften sprechen von einer Auserwählten. Eine Magierin...',
+        '...die das gebrochene Siegel wiederherstellen kann.',
+      ],
+      choices:[
+        { text:'Ich bin die Auserwählte?', next:'elder_chosen' },
+        { text:'Was ist das Siegel?', next:'elder_seal' },
+        { text:'Das klingt unwahrscheinlich.', next:'elder_doubt' },
+      ],
+    },
+    {
+      id:'elder_chosen', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Die Prophezeiung spricht von "einer, die Feuer und Eis in sich trägt".',
+        'Euer magisches Potential ist... außergewöhnlich. Selbst ich spüre es.',
+        'Aber Potential allein reicht nicht. Ihr müsst das alte Wissen finden.',
+      ],
+      choices:[
+        { text:'Wo finde ich dieses Wissen?', next:'elder_knowledge' },
+        { text:'Ich werde es versuchen.', action:'close', flag:'quest_main_start' },
+      ],
+    },
+    {
+      id:'elder_knowledge', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Drei Fragmente der alten Karte führen zum Herz der Dunkelheit.',
+        'Eines liegt in den Ruinen. Das zweite bewacht ein alter Geist.',
+        'Das dritte... wurde vom Magier Valdris gestohlen.',
+        'Findet die Fragmente, und der Weg zum Siegel öffnet sich.',
+      ],
+      choices:[
+        { text:'Ich verstehe. Ich mache mich auf den Weg.', action:'close', flag:'quest_fragments' },
+        { text:'Wer ist Valdris genau?', next:'elder_valdris' },
+      ],
+    },
+    {
+      id:'elder_valdris', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Valdris war einst mein Schüler. Brillant, aber von Ehrgeiz zerfressen.',
+        'Er glaubte, mit dem Fluch Unsterblichkeit erlangen zu können.',
+        'Stattdessen korrumpierte das dunkle Siegel seinen Verstand.',
+        'Er ist jetzt weder Mensch noch Dämon. Ein Werkzeug der Dunkelheit.',
+      ],
+      choices:[
+        { text:'Das ist traurig.', next:'elder_sad' },
+        { text:'Kann er gerettet werden?', next:'elder_save' },
+      ],
+    },
+    {
+      id:'elder_sad', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Ja... ich mache mir bis heute Vorwürfe.',
+        'Ich hätte früher eingreifen müssen. Aber Hochmut macht blind.',
+        'Rettet Ascherwald, Elara. Das ist alles, worum ich noch bitte.',
+      ],
+      choices:[{ text:'Ich verspreche es.', action:'close' }],
+    },
+    {
+      id:'elder_save', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Vielleicht. Wenn das Siegel wiederhergestellt wird...',
+        '...könnte der Fluch von ihm fallen. Aber dazu muss er besiegt werden.',
+        'Habt Mitgefühl. Aber zögert nicht, wenn es sein muss.',
+      ],
+      choices:[{ text:'Ich werde Urteil sprechen, wenn die Zeit kommt.', action:'close' }],
+    },
+    {
+      id:'elder_seal', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Das Siegel der alten Könige. Es wurde von fünf Magiern erschaffen.',
+        'Es band einen uralten Fluch — das Erwachen der Toten.',
+        'Vor hundert Jahren. Jetzt ist es gebrochen. Nur Magie kann es erneuern.',
+      ],
+      choices:[{ text:'Wer brach es?', next:'elder_valdris' }],
+    },
+    {
+      id:'elder_doubt', speaker:'Tobias', portrait:'🧙‍♂️',
+      lines:[
+        'Das ist verständlich. Ich hätte dieselben Zweifel.',
+        'Aber glaubt mir — ich habe Jahrzehnte diese Prophezeiung studiert.',
+        'Niemand sonst kam auch nur annähernd in Frage.',
+      ],
+      choices:[
+        { text:'In Ordnung. Was soll ich tun?', next:'elder_chosen' },
+        { text:'Ich brauche Zeit zum Nachdenken.', action:'close' },
+      ],
+    },
+  ],
+
+  guard: [
+    {
+      id:'guard_greet', speaker:'Bruno', portrait:'⚔️',
+      lines:[
+        'Halt! Ah, Ihr seid es, Elara. Durchgang erlaubt.',
+        'Aber seid vorsichtig. Jenseits des Dorfs ist es gefährlich.',
+      ],
+      choices:[
+        { text:'Was habt Ihr beobachtet?', next:'guard_report' },
+        { text:'Danke, Bruno.', action:'close' },
+      ],
+    },
+    {
+      id:'guard_report', speaker:'Bruno', portrait:'⚔️',
+      lines:[
+        'Heute Nacht hörte ich Geräusche aus dem Wald. Knurren, Knochenklappern.',
+        'Zwei meiner Männer sollen Wache halten, aber sie haben Angst.',
+        'Ehrlich gesagt — ich auch. Ich bin Soldat, kein Monsterjäger.',
+      ],
+      choices:[
+        { text:'Ich werde die Bedrohung beseitigen.', action:'close' },
+        { text:'Habt Ihr Empfehlungen?', next:'guard_tip' },
+      ],
+    },
+    {
+      id:'guard_tip', speaker:'Bruno', portrait:'⚔️',
+      lines:[
+        'Feuer ist wirksam gegen Untote. Das habe ich aus alten Büchern.',
+        'Und geht nie allein in den Wald bei Nacht.',
+        'Die Händlerin Mira soll gute Fackeln verkaufen.',
+      ],
+      choices:[{ text:'Gut zu wissen.', action:'close' }],
+    },
+  ],
+
+  child: [
+    {
+      id:'child_greet', speaker:'Leon', portrait:'👦',
+      lines:[
+        'Hallo Elara! Bist du eine richtige Magierin?',
+        'Kannst du Feuer machen? Zeig mal!',
+      ],
+      choices:[
+        { text:'Ja, ich bin Magierin!', next:'child_yes' },
+        { text:'Natürlich nicht. Sei kein Dummkopf.', next:'child_no' },
+        { text:'Vielleicht eines Tages.', next:'child_maybe' },
+      ],
+    },
+    {
+      id:'child_yes', speaker:'Leon', portrait:'👦',
+      lines:[
+        'Wow!! Das ist so cool!',
+        'Wenn ich groß bin, werde ich auch Magier!',
+        'Mama sagt, Magie ist gefährlich. Aber du siehst gar nicht gefährlich aus.',
+      ],
+      choices:[
+        { text:'Magie ist Werkzeug. Sie ist nicht gefährlich, wenn man sie kennt.', next:'child_wisdom' },
+        { text:'Deine Mama hat Recht. Sei vorsichtig.', action:'close' },
+      ],
+    },
+    {
+      id:'child_no', speaker:'Leon', portrait:'👦',
+      lines:[
+        'Oh... okay.',
+        '...aber warum trägst du dann einen Zauberstab?',
+      ],
+      choices:[{ text:'Das ist ein... Spazierstock.', next:'child_laugh' }],
+    },
+    {
+      id:'child_laugh', speaker:'Leon', portrait:'👦',
+      lines:['Ha! Du lügst! Ich sehe, wie er leuchtet!'],
+      choices:[{ text:'Du bist zu schlau für dein Alter.', action:'close' }],
+    },
+    {
+      id:'child_maybe', speaker:'Leon', portrait:'👦',
+      lines:[
+        'Das klingt geheimnisvoll.',
+        'Ich habe gestern etwas Seltsames im Wald gesehen.',
+        'Ein blaues Licht. Es hat getanzt und mich angeschaut.',
+      ],
+      choices:[
+        { text:'Wann war das?', next:'child_light' },
+        { text:'Geh nicht mehr in den Wald.', action:'close' },
+      ],
+    },
+    {
+      id:'child_light', speaker:'Leon', portrait:'👦',
+      lines:[
+        'Gestern Abend. Ich wollte Pilze sammeln.',
+        'Das Licht war... freundlich. Es hat mir den Weg nach Hause gezeigt.',
+        'Aber Mama hat trotzdem geschimpft.',
+      ],
+      choices:[{ text:'Erzähl das niemandem weiter.', action:'close', flag:'know_spirit_light' }],
+    },
+    {
+      id:'child_wisdom', speaker:'Leon', portrait:'👦',
+      lines:[
+        'Das macht Sinn. Wie ein Messer — man schneidet damit Brot, nicht Leute.',
+        'Das sage ich Mama!',
+        'Elara, du bist meine Lieblingsmagierin!',
+      ],
+      choices:[{ text:'*lächelt* Pass auf dich auf, Leon.', action:'close' }],
+    },
+  ],
+
+  hermit: [
+    {
+      id:'hermit_greet', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Wer stört meine Stille?',
+        '...Oh. Ein Magier. Interessant. Komm her, lass mich dich ansehen.',
+        'Hmm. Du hast das Zeichen. Das alte Licht in deinen Augen.',
+      ],
+      choices:[
+        { text:'Was für ein Zeichen?', next:'hermit_sign' },
+        { text:'Wer seid Ihr?', next:'hermit_who' },
+        { text:'Ich suche Wissen über das Siegel.', next:'hermit_seal' },
+      ],
+    },
+    {
+      id:'hermit_sign', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Das Zeichen der Auserwählten. Alle paar Generationen erscheint es.',
+        'Diejenige, die Licht und Schatten in Balance hält.',
+        'Du weißt es noch nicht, aber deine Magie ist... anders.',
+      ],
+      choices:[
+        { text:'Inwiefern anders?', next:'hermit_magic' },
+        { text:'Was erwartet mich?', next:'hermit_fate' },
+      ],
+    },
+    {
+      id:'hermit_magic', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Deine Zauber tragen zwei Naturen. Feuer und Eis, Tod und Leben.',
+        'Die meisten Magier beherrschen ein Element. Du kannst alle berühren.',
+        'Aber Macht ohne Kontrolle zerstört. Du musst die Mitte finden.',
+      ],
+      choices:[
+        { text:'Wie finde ich die Mitte?', next:'hermit_balance' },
+        { text:'Werdet Ihr mich unterweisen?', next:'hermit_teach' },
+      ],
+    },
+    {
+      id:'hermit_balance', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Indem du akzeptierst, was du bist. Weder gut noch böse — beides.',
+        'Die alten Magier nannten es "den dritten Weg".',
+        'Es ist keine einfache Lektion. Aber du wirst sie lernen.',
+      ],
+      choices:[{ text:'Ich werde es versuchen.', action:'close' }],
+    },
+    {
+      id:'hermit_teach', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Nein. Meine Zeit als Lehrerin ist vorbei.',
+        'Aber ich gebe dir diesen Rat: Höre auf den Geist in den Ruinen.',
+        'Er kennt Dinge, die selbst ich vergessen habe.',
+      ],
+      choices:[{ text:'Den Geist?', action:'close', flag:'know_ghost' }],
+    },
+    {
+      id:'hermit_who', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Ich war einst Magierin am Königshof. Jetzt bin ich eine alte Frau im Wald.',
+        'Ich zog mich zurück, als Valdris seinen Lehrmeister verließ.',
+        'Ich hätte ihn aufhalten können. Ich tat es nicht. Diese Schuld trage ich.',
+      ],
+      choices:[
+        { text:'Ihr kanntet Valdris?', next:'hermit_valdris' },
+        { text:'Es war nicht Eure Schuld.', next:'hermit_guilt' },
+      ],
+    },
+    {
+      id:'hermit_valdris', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Oh ja. Valdris und ich... wir waren enge Kollegen.',
+        'Er war charmant, brillant, lustig. Das Beste an uns.',
+        'Was das dunkle Siegel aus ihm gemacht hat... ist unaussprechlich.',
+      ],
+      choices:[{ text:'Trauert Ihr um ihn?', next:'hermit_grieve' }],
+    },
+    {
+      id:'hermit_grieve', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        '*lange Pause*',
+        'Jeden Tag.',
+        'Töte ihn schnell, wenn du kannst. Er hat genug gelitten.',
+      ],
+      choices:[{ text:'*nickt schweigend*', action:'close' }],
+    },
+    {
+      id:'hermit_guilt', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Du bist jung. Noch glaubst du, dass Schuld verteilbar ist.',
+        'Wenn du älter bist, wirst du verstehen.',
+        'Die Schuld am Bösen trägt, wer es hätte aufhalten können und es nicht tat.',
+      ],
+      choices:[{ text:'Das ist eine harte Philosophie.', action:'close' }],
+    },
+    {
+      id:'hermit_seal', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Das Siegel braucht drei Dinge um erneuert zu werden.',
+        'Erstens: Die Kartenfragmente, um den Ort zu finden.',
+        'Zweitens: Das Blut der Auserwählten — deins.',
+        'Drittens: Den freien Willen. Niemand kann dich zwingen.',
+      ],
+      choices:[
+        { text:'Mein Blut?', next:'hermit_blood' },
+        { text:'Ich verstehe. Danke.', action:'close' },
+      ],
+    },
+    {
+      id:'hermit_blood', speaker:'Serafine', portrait:'🧝‍♀️',
+      lines:[
+        'Ein kleiner Tropfen genügt. Es ist nicht so dramatisch, wie es klingt.',
+        'Die Magie in deinem Blut ist der Schlüssel.',
+        'Keine Angst. Du hast schon viel Schlimmeres überstanden.',
+      ],
+      choices:[{ text:'Noch nicht... aber ich werde.', action:'close' }],
+    },
+  ],
+
+  ranger: [
+    {
+      id:'ranger_greet', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Hey, Stadtmensch. Bist du allein im Wald?',
+        'Mutig oder dumm — ich bin noch nicht sicher welches.',
+      ],
+      choices:[
+        { text:'Ich bin Magierin. Ich komme zurecht.', next:'ranger_magic' },
+        { text:'Habt Ihr Informationen über den Wald?', next:'ranger_forest' },
+        { text:'Könnt Ihr mir helfen?', next:'ranger_help' },
+      ],
+    },
+    {
+      id:'ranger_magic', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Ah. Ein Magier also.',
+        'Die Wölfe hier unterscheiden nicht zwischen Schwert und Zauberstab.',
+        'Trotzdem — bewundernswert. Ich schieße Euch lieber als Backup bei.',
+      ],
+      choices:[{ text:'Das ist... nett von Euch.', action:'close' }],
+    },
+    {
+      id:'ranger_forest', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Der Wald ist krank. Die Bäume flüstern seit Wochen.',
+        'Die Wolfspacks werden größer. Kobolde tauchen in Gruppen auf.',
+        'Ich habe Fußspuren gesehen, die kein normales Tier hinterlässt.',
+      ],
+      choices:[
+        { text:'Was für Fußspuren?', next:'ranger_tracks' },
+        { text:'Das ist beunruhigend.', action:'close' },
+      ],
+    },
+    {
+      id:'ranger_tracks', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Tief, sechs Zehen, kristallin — wie Glas.',
+        'Ich folgte der Spur bis zu den alten Ruinen.',
+        'Dort verlor sie sich im Boden. Als wäre das Wesen versunken.',
+      ],
+      choices:[
+        { text:'Ich werde die Ruinen erkunden.', action:'close', flag:'know_traces' },
+        { text:'Gefährlich, allein dorthin zu gehen.', next:'ranger_warn' },
+      ],
+    },
+    {
+      id:'ranger_warn', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Genau. Nehmt Proviant. Genug für zwei Tage.',
+        'Und Feuerholz. Die Ruinen sind kalt — unnatürlich kalt.',
+        'Ich wäre gern Euer Begleiter, aber mein Posten ist hier.',
+      ],
+      choices:[{ text:'Ich komme allein zurecht.', action:'close' }],
+    },
+    {
+      id:'ranger_help', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Hm. Was braucht Ihr?',
+        'Ich kenne den Wald wie meine Westentasche.',
+      ],
+      choices:[
+        { text:'Den Weg zu den Ruinen.', next:'ranger_route' },
+        { text:'Etwas über die Monster.', next:'ranger_monsters' },
+      ],
+    },
+    {
+      id:'ranger_route', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Immer der alten Straße nach Osten folgen.',
+        'Wenn die Bäume schwärzer werden — Ihr seid auf dem richtigen Weg.',
+        'Geht nicht vom Pfad ab. Im Unterholz lauern Fallen.',
+      ],
+      choices:[{ text:'Danke für den Hinweis.', action:'close' }],
+    },
+    {
+      id:'ranger_monsters', speaker:'Kurtis', portrait:'🏹',
+      lines:[
+        'Wölfe: Fackeln abschrecken sie.',
+        'Kobolde: Schwach einzeln, gefährlich in Gruppen. Tötet den Anführer zuerst.',
+        'Skelette: Stumpfe Waffen kaum wirksam. Feuer oder Magie bevorzugen.',
+        'Dunklere Wesen... darüber möchte ich nicht sprechen.',
+      ],
+      choices:[{ text:'Wertvoll. Danke.', action:'close' }],
+    },
+  ],
+
+  ghost: [
+    {
+      id:'ghost_greet', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        '...Du lebst noch. Wie lang ist es her, dass ich Lebende sah.',
+        'Ich bin Aldric der Dritte, König von Eldaris. Oder war es.',
+        'Der Tod ist nicht das Ende. Das Siegel hält mich hier.',
+      ],
+      choices:[
+        { text:'Majestät... Ihr seid ein Geist?', next:'ghost_spirit' },
+        { text:'Das Siegel ist gebrochen.', next:'ghost_broken' },
+        { text:'Ich suche das Kartenfragment.', next:'ghost_map' },
+      ],
+    },
+    {
+      id:'ghost_spirit', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Ja. Ich banda meine Seele an das Siegel, um es zu verstärken.',
+        'Es war meine Pflicht als König. Mein Leben für die Sicherheit meines Volkes.',
+        'Dreihundert Jahre... und noch immer wacht mein Geist.',
+      ],
+      choices:[
+        { text:'Das ist ein großes Opfer.', next:'ghost_sacrifice' },
+        { text:'Warum seid Ihr noch hier?', next:'ghost_why' },
+      ],
+    },
+    {
+      id:'ghost_sacrifice', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Opfer... ja. Aber kein Opfer ohne Lohn.',
+        'Ich sehe, was kommt und geht. Ich habe Zeit, nachzudenken.',
+        'Und ich warte auf die Auserwählte. Die das Siegel erneuern kann.',
+        '...Du bist es, nicht wahr?',
+      ],
+      choices:[
+        { text:'Angeblich.', next:'ghost_chosen' },
+        { text:'Das sagen alle.', next:'ghost_humble' },
+      ],
+    },
+    {
+      id:'ghost_chosen', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        '"Angeblich." Ha. Das hat Humor, zumindest.',
+        'Du zweifelst an dir selbst. Gut. Arroganz wäre schlimmer.',
+        'Hier ist mein Kartenfragment. Ich habe es bewacht, bis du kämest.',
+      ],
+      choices:[{ text:'Danke, Majestät.', action:'give_item', item:'map_fragment', next:'ghost_finale' }],
+    },
+    {
+      id:'ghost_humble', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Und alle haben Recht. Das Licht in dir ist unübersehbar.',
+        'Du bist zu bescheiden für eine Heldin.',
+        'Nimm das Fragment. Und vertrau dir selbst.',
+      ],
+      choices:[{ text:'Ich werde es versuchen.', action:'give_item', item:'map_fragment', next:'ghost_finale' }],
+    },
+    {
+      id:'ghost_finale', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Du hast alle drei Fragmente? Dann ist die Zeit gekommen.',
+        'Das Verlies — tief unten — dort liegt der Stein des Siegels.',
+        'Stelle das Siegel wieder her. Dann... kann ich endlich ruhen.',
+        'Und Valdris... vergib ihm, was vergeben werden kann.',
+      ],
+      choices:[{ text:'Ich werde Euch nicht enttäuschen.', action:'close', flag:'quest_final' }],
+    },
+    {
+      id:'ghost_broken', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Ja. Ich spürte es. Wie ein Riss in meiner Seele.',
+        'Valdris... er dachte, er könnte den Fluch kontrollieren.',
+        'Der Fluch kontrolliert ihn.',
+      ],
+      choices:[{ text:'Kann er gerettet werden?', next:'ghost_valdris_save' }],
+    },
+    {
+      id:'ghost_valdris_save', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Der Körper ist verloren. Aber die Seele...',
+        'Wenn das Siegel erneuert wird, löst sich der Fluch.',
+        'Valdris könnte dann in Frieden ruhen. Das ist das Beste, was wir erhoffen können.',
+      ],
+      choices:[{ text:'Das muss genügen.', action:'close' }],
+    },
+    {
+      id:'ghost_map', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Ich bewache es seit dreihundert Jahren.',
+        'Doch ich gebe es nicht einfach. Beweise mir, dass du würdig bist.',
+        'Beantworte meine Frage: Was ist wichtiger — Macht oder Weisheit?',
+      ],
+      choices:[
+        { text:'Weisheit. Macht ohne Weisheit zerstört.', next:'ghost_wisdom' },
+        { text:'Macht, wenn sie für Gutes eingesetzt wird.', next:'ghost_power' },
+        { text:'Keines von beiden — Mitgefühl ist wichtiger.', next:'ghost_compassion' },
+      ],
+    },
+    {
+      id:'ghost_wisdom', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Eine gute Antwort. Weise Worte für eine junge Magierin.',
+        'Mein Ratgeber hätte das auch gesagt. Er war der klügste Mensch, den ich kannte.',
+        'Hier — das Fragment. Du hast es verdient.',
+      ],
+      choices:[{ text:'Danke, Majestät.', action:'give_item', item:'map_fragment' }],
+    },
+    {
+      id:'ghost_power', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Eine ehrliche Antwort. Ich respektiere das.',
+        'Als König glaubte ich dasselbe. Aber Macht korrumpiert, selbst mit guten Absichten.',
+        'Nimm das Fragment — und lerne aus meinen Fehlern.',
+      ],
+      choices:[{ text:'Das werde ich.', action:'give_item', item:'map_fragment' }],
+    },
+    {
+      id:'ghost_compassion', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        '*lange Pause*',
+        'Das... hatte ich nicht erwartet.',
+        'Vielleicht bist du weiser als ich es je war.',
+        'Nimm das Fragment, Elara. Und schütze das Mitgefühl in dir — es ist deine größte Stärke.',
+      ],
+      choices:[{ text:'*verbeugt sich*', action:'give_item', item:'map_fragment' }],
+    },
+    {
+      id:'ghost_why', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Das Siegel bindet mich. Solange es nicht erneuert ist, kann ich nicht gehen.',
+        'Dreihundert Jahre Warten. Dreihundert Jahre Beobachten.',
+        'Weißt du, was ich in dieser Zeit gelernt habe?',
+      ],
+      choices:[
+        { text:'Was?', next:'ghost_learn' },
+        { text:'Ich höre zu.', next:'ghost_learn' },
+      ],
+    },
+    {
+      id:'ghost_learn', speaker:'König Aldric III.', portrait:'👻',
+      lines:[
+        'Dass Helden keine Heiligen sind. Und das macht sie menschlich.',
+        'Ich habe viele Auserwählte kommen und gehen sehen.',
+        'Die Besten von ihnen haben gezweifelt, gefürchtet, gefehlt. Und trotzdem weitergemacht.',
+        'Das ist Heldentum.',
+      ],
+      choices:[{ text:'Danke für diese Worte.', action:'close' }],
+    },
+  ],
+
+  bard: [
+    {
+      id:'bard_greet', speaker:'Florian', portrait:'🎸',
+      lines:[
+        '🎵 Oh, eine Abenteurerin tritt ein! Erlaubt mir ein Lied!',
+        '"In Ascherwald, der kleinen Stadt, wo Dunkel nie geruht hat..."',
+        '...Entschuldigung, das klingt besser mit Melodie.',
+      ],
+      choices:[
+        { text:'Ihr seid sehr... enthusiastisch.', next:'bard_music' },
+        { text:'Erzählt mir Geschichten.', next:'bard_tales' },
+        { text:'Bitte nicht singen.', next:'bard_sad' },
+      ],
+    },
+    {
+      id:'bard_music', speaker:'Florian', portrait:'🎸',
+      lines:[
+        'Ich lebe für die Musik! Und für das Publikum.',
+        'Heute Abend spiele ich drei Sets. Ihr solltet bleiben!',
+        'Letztes Mal tanzte sogar der alte Hendrick.',
+      ],
+      choices:[{ text:'Vielleicht später.', action:'close' }],
+    },
+    {
+      id:'bard_tales', speaker:'Florian', portrait:'🎸',
+      lines:[
+        'Oh, wo fange ich an! Ich kenne hundert Geschichten.',
+        'Die Legende des Steingolem! Das Lied vom Geisterkönig!',
+        'Die Ballade der fünf Magier und ihrer Opfer!',
+      ],
+      choices:[
+        { text:'Die Ballade der Magier — erzählt sie.', next:'bard_ballad' },
+        { text:'Den Steingolem — was ist das?', next:'bard_golem' },
+      ],
+    },
+    {
+      id:'bard_ballad', speaker:'Florian', portrait:'🎸',
+      lines:[
+        'Fünf Magier kamen aus allen Ecken der Welt.',
+        'Feuer, Eis, Blitz, Erde und... das fünfte Element — die Leere.',
+        'Sie erschufen gemeinsam das Siegel. Vier opferten ihre Macht. Einer sein Leben.',
+        'Der König Aldric opferte seine Seele. Um alle zu schützen.',
+      ],
+      choices:[
+        { text:'Wer waren die anderen vier?', next:'bard_four' },
+        { text:'Beeindruckend.', action:'close' },
+      ],
+    },
+    {
+      id:'bard_four', speaker:'Florian', portrait:'🎸',
+      lines:[
+        'Ach, ihre Namen sind verloren. Außer einem: Serafine die Einsame.',
+        'Sie lebt noch, heißt es. Im Wald.',
+        'Die anderen drei... niemand weiß, was aus ihnen wurde.',
+      ],
+      choices:[{ text:'Serafine... ich kenne diesen Namen.', action:'close', flag:'know_serafine_history' }],
+    },
+    {
+      id:'bard_golem', speaker:'Florian', portrait:'🎸',
+      lines:[
+        'Der Steingolem wurde erschaffen, das Verlies zu bewachen.',
+        'Als das Siegel brach, erwachte er. Ein treuer Wächter — des Falschen.',
+        'Er hält Eindringlinge fern. Oder besser gesagt — er vernichtet sie.',
+        'Es heißt, nur ein Magier der alten Linie kann ihn bezwingen.',
+      ],
+      choices:[{ text:'Ich bin vorbereitet.', action:'close' }],
+    },
+    {
+      id:'bard_sad', speaker:'Florian', portrait:'🎸',
+      lines:[
+        '*dramatisch beleidigt*',
+        'Ihr seid herzlos! Ein Bard ohne Publikum ist wie ein Vogel ohne Flügel!',
+        'Aber... gut. Ich schweige. *dramatische Pause* Für jetzt.',
+      ],
+      choices:[{ text:'Danke.', action:'close' }],
+    },
+  ],
+
+  traveler: [
+    {
+      id:'traveler_greet', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Puh. Ich bin erschöpft. Drei Tage Marsch durch den Wald.',
+        'Seid vorsichtig da draußen. Es ist schlimmer als in den Gerüchten.',
+      ],
+      choices:[
+        { text:'Was habt Ihr gesehen?', next:'traveler_saw' },
+        { text:'Woher kommt Ihr?', next:'traveler_from' },
+      ],
+    },
+    {
+      id:'traveler_saw', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Auf dem Weg durch den Wald — Lichter. Bläulich, kreisförmig.',
+        'Ich dachte, es seien Irrlichter. Dann sah ich die Gesichter darin.',
+        'Gesichter von... Menschen. Toten.',
+      ],
+      choices:[
+        { text:'Das ist schrecklich.', next:'traveler_scary' },
+        { text:'Wo genau habt Ihr das gesehen?', next:'traveler_where' },
+      ],
+    },
+    {
+      id:'traveler_scary', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Ich bin nicht ängstlich. Ich war Soldat in drei Kriegen.',
+        'Aber das... das hat mich erschüttert.',
+        'Schlaft mit einem Licht an heute Nacht. Bitte.',
+      ],
+      choices:[{ text:'Danke für die Warnung.', action:'close' }],
+    },
+    {
+      id:'traveler_where', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Am großen Stein mit der Kerbe — kennt Ihr ihn?',
+        'Dort gabelt sich der Weg. Die Lichter kamen vom rechten Pfad.',
+        'Dem Weg zu den Ruinen.',
+      ],
+      choices:[{ text:'Ich muss dorthin.', next:'traveler_warn2' }],
+    },
+    {
+      id:'traveler_warn2', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Ihr seid verrückt. Oder sehr tapfer. Oder beides.',
+        'Nehmt das hier — es hat mir das Leben gerettet.',
+        '*gibt Euch etwas*',
+      ],
+      choices:[{ text:'Danke für Eure Güte.', action:'give_item', item:'smoke_bomb' }],
+    },
+    {
+      id:'traveler_from', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Aus dem Norden. Aus Kaltheim.',
+        'Dort hat es auch begonnen. Zuerst träumen die Leute schlecht.',
+        'Dann vergessen sie. Dann... werden sie zu etwas anderem.',
+        'Es breitet sich aus. Von Osten nach Westen.',
+      ],
+      choices:[
+        { text:'Was "werden sie zu etwas anderem" bedeutet?', next:'traveler_transform' },
+        { text:'Das klingt wie eine Seuche.', next:'traveler_plague' },
+      ],
+    },
+    {
+      id:'traveler_transform', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Leere Augen. Kein Gedächtnis. Sie folgen nur noch dem Flüstern.',
+        'Meine Schwester... ich konnte nicht bei ihr bleiben.',
+        '*verstummt*',
+      ],
+      choices:[{ text:'Ich werde Eure Schwester nicht vergessen.', action:'close' }],
+    },
+    {
+      id:'traveler_plague', speaker:'Orek', portrait:'🧳',
+      lines:[
+        'Schlimmer als eine Seuche. Eine Seuche tötet.',
+        'Das hier macht aus Menschen... Marionetten.',
+        'Wenn Ihr das Siegel repariert — dann rettet Ihr nicht nur dieses Dorf.',
+        'Ihr rettet uns alle.',
+      ],
+      choices:[{ text:'Ich verstehe, was auf dem Spiel steht.', action:'close', flag:'know_scope' }],
+    },
+  ],
+
+  priest: [
+    {
+      id:'priest_greet', speaker:'Ambrosius', portrait:'⛪',
+      lines:[
+        'Friede sei mit Euch, Kind.',
+        'Tretet ein. Dieser Tempel ist ein sicherer Hafen in dunklen Zeiten.',
+      ],
+      choices:[
+        { text:'Könnt Ihr mich heilen?', action:'full_heal' },
+        { text:'Ich suche Erleuchtung.', next:'priest_wisdom' },
+        { text:'Erzählt mir von diesem Tempel.', next:'priest_temple' },
+        { text:'Danke. Weiter.', action:'close' },
+      ],
+    },
+    {
+      id:'priest_wisdom', speaker:'Ambrosius', portrait:'⛪',
+      lines:[
+        'Erleuchtung... ein hohes Ziel.',
+        'Die alte Lehre sagt: "Erkenne, was du fürchtest. Besiege es. Werde frei."',
+        'Für einen Magier bedeutet das — erkenne deine Grenzen, und überschreite sie.',
+      ],
+      choices:[
+        { text:'Was fürchtet Ihr?', next:'priest_fear' },
+        { text:'Das gibt mir zu denken.', action:'close' },
+      ],
+    },
+    {
+      id:'priest_fear', speaker:'Ambrosius', portrait:'⛪',
+      lines:[
+        'Ich fürchte, dass Gott uns vergessen hat.',
+        'Dass wir diesen Fluch verdient haben.',
+        '...Aber wenn Ihr hier steht, bereit zu kämpfen — vielleicht doch nicht.',
+        'Ihr seid selbst ein Zeichen der Hoffnung.',
+      ],
+      choices:[{ text:'Ich tue, was ich kann.', action:'close' }],
+    },
+    {
+      id:'priest_temple', speaker:'Ambrosius', portrait:'⛪',
+      lines:[
+        'Dieser Tempel ist dreihundert Jahre alt — erbaut, als das Siegel erschaffen wurde.',
+        'Die Magier weihten ihn dem Licht, als Gegengewicht zur Dunkelheit.',
+        'Solange dieser Tempel steht, kann die Dunkelheit das Dorf nicht ganz verschlucken.',
+      ],
+      choices:[{ text:'Das ist beruhigend zu wissen.', action:'close' }],
+    },
+  ],
+
+  nun: [
+    {
+      id:'nun_greet', speaker:'Schwester Evelyne', portrait:'🙏',
+      lines:[
+        'Gesegnet sei Euer Eintreten.',
+        'Ich bete täglich für die Seelen der Verlorenen.',
+        'Und für die Helden, die kommen, um uns zu retten.',
+      ],
+      choices:[
+        { text:'Danke, Schwester.', action:'close' },
+        { text:'Für wen betet Ihr hauptsächlich?', next:'nun_prayer' },
+      ],
+    },
+    {
+      id:'nun_prayer', speaker:'Schwester Evelyne', portrait:'🙏',
+      lines:[
+        'Für die Jäger, die im Wald verschwanden.',
+        'Für die Kinder, die nachts schreien.',
+        'Und für den Magier, der alles in Gang setzte — auch er braucht Gebet.',
+        'Böse Menschen sind oft nur verlorene Menschen.',
+      ],
+      choices:[{ text:'Ihr seid sehr mitfühlend.', action:'close' }],
+    },
+  ],
+
+  knight: [
+    {
+      id:'knight_greet', speaker:'Dalek', portrait:'🛡️',
+      lines:[
+        'Wer seid Ihr? Fremde werden beobachtet.',
+        '...Elara die Magierin? Der Dorfälteste erwähnte Euch.',
+        'Gut. Wir brauchen jede Klinge — äh, jeden Zauberstab.',
+      ],
+      choices:[
+        { text:'Ihr seid Ritter des Königs?', next:'knight_king' },
+        { text:'Ich kämpfe für das Dorf.', next:'knight_ally' },
+        { text:'Was macht Ihr hier?', next:'knight_mission' },
+      ],
+    },
+    {
+      id:'knight_king', speaker:'Dalek', portrait:'🛡️',
+      lines:[
+        'War ich. König Aldric IV. schickte mich, das Siegel zu sichern.',
+        'Zu spät — als ich ankam, war es bereits gebrochen.',
+        'Ich schäme mich. Ich versagte meinen Eid.',
+      ],
+      choices:[
+        { text:'Es ist nicht Eure Schuld.', next:'knight_forgive' },
+        { text:'Ihr könnt noch helfen.', next:'knight_help' },
+      ],
+    },
+    {
+      id:'knight_forgive', speaker:'Dalek', portrait:'🛡️',
+      lines:[
+        'Danke... das sagen nicht viele.',
+        'Ich trainiere hier die Dorfwachen. Das ist das Mindeste.',
+        'Wenn Ihr das Verlies stürmt — nehmt mich mit.',
+      ],
+      choices:[{ text:'Ich werde Euch rufen, wenn die Zeit kommt.', action:'close', flag:'knight_ally' }],
+    },
+    {
+      id:'knight_help', speaker:'Dalek', portrait:'🛡️',
+      lines:[
+        'Ja. Solange es Kämpfe gibt, kann ich kämpfen.',
+        'Ich habe den Golem in alten Zeichnungen gesehen. Mächtig, aber langsam.',
+        'Flankenangriffe könnten wirksam sein. Oder Magie.',
+      ],
+      choices:[{ text:'Wertvolle Information.', action:'close' }],
+    },
+    {
+      id:'knight_ally', speaker:'Dalek', portrait:'🛡️',
+      lines:[
+        'Dann sind wir Verbündete.',
+        'Ich stehe für das Dorf. Ihr für das Siegel.',
+        'Gemeinsam haben wir eine Chance.',
+      ],
+      choices:[{ text:'Abgemacht.', action:'close' }],
+    },
+    {
+      id:'knight_mission', speaker:'Dalek', portrait:'🛡️',
+      lines:[
+        'Offiziell: Erkunden und Sichern.',
+        'Inoffiziell: Ich weiß nicht, was ich noch tun kann.',
+        'Der König erwartet Bericht. Ich habe keinen guten zu geben.',
+      ],
+      choices:[{ text:'Bald könnt Ihr gute Nachrichten schicken.', action:'close' }],
+    },
+  ],
+};
+
+// ── SHOP INVENTORY ────────────────────────────────────────────
+const SHOP = {
+  buy: [
+    { id:'potion', price:30 },
+    { id:'ether', price:40 },
+    { id:'antidote', price:25 },
+    { id:'bread', price:5 },
+    { id:'smoke_bomb', price:60 },
+    { id:'fire_scroll', price:80 },
+    { id:'iron_sword', price:120 },
+    { id:'leather_armor', price:100 },
+    { id:'mage_cloak', price:200 },
+  ],
+};
+
+// ── TILE RENDERING ────────────────────────────────────────────
+const TILE_SIZE = 32;
+const COLORS = {
+  village: { 0:'#2a2a1a', 1:'#1a1a2a', 2:'#1a2a4a', 3:'#1a3a1a', 4:'#0a2a0a', 5:'#3a2a1a', 6:'#4a3a1a', 7:'#3a2a0a', 8:'#1a1a2a', 9:'#2a1a1a', 10:'#3a1a3a' },
+  forest:  { 0:'#1a2a1a', 1:'#0a1a0a', 2:'#0a1a3a', 3:'#1a3a1a', 4:'#0a2a0a', 5:'#2a1a0a', 6:'#3a2a1a', 7:'#2a2a0a', 8:'#1a1a2a', 9:'#2a1a1a', 10:'#3a1a3a' },
+  ruins:   { 0:'#2a2a2a', 1:'#1a1a1a', 2:'#1a2a3a', 3:'#2a2a1a', 4:'#1a2a1a', 5:'#3a2a1a', 6:'#4a3a1a', 7:'#3a2a0a', 8:'#1a1a2a', 9:'#3a1a1a', 10:'#4a0a4a' },
+  dungeon: { 0:'#1a1a1a', 1:'#0a0a0a', 2:'#0a0a2a', 3:'#1a1a0a', 4:'#0a1a0a', 5:'#2a1a0a', 6:'#3a2a1a', 7:'#2a1a0a', 8:'#0a0a1a', 9:'#2a0a0a', 10:'#3a0a3a' },
+  interior:{ 0:'#1a1a2a', 1:'#0a0a1a', 2:'#1a2a4a', 3:'#1a2a1a', 4:'#0a1a0a', 5:'#2a2a1a', 6:'#3a2a1a', 7:'#2a2a0a', 8:'#1a1a2a', 9:'#1a0a0a', 10:'#2a1a2a' },
+};
+
+const TILE_EMOJI = {
+  0: null, 1: null, 2: '💧', 3: null, 4: '🌲',
+  5: '🚪', 6: '🪜', 7: '📦', 8: null, 9: null, 10: '⭐'
+};
+
+// ── INIT ───────────────────────────────────────────────────────
+function initStars() {
+  const c = document.getElementById('title-stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random()*100+'%';
+    s.style.top = Math.random()*100+'%';
+    s.style.setProperty('--d', (1.5+Math.random()*3)+'s');
+    s.style.setProperty('--delay', Math.random()*3+'s');
+    c.appendChild(s);
+  }
+}
+
+function startNewGame() {
+  fadeTransition(() => {
+    switchScreen('world');
+    loadMap('ascherwald_village');
+    updateHUD();
+    addMessage('Das Abenteuer beginnt! Du erwachst in Ascherwald...', 'important');
+    addMessage('Bewege dich mit den Pfeiltasten. Drücke E um zu interagieren.', 'msg-new');
+    setTimeout(() => {
+      startDialogue('elder', 0);
+    }, 800);
+  });
+}
+
+function loadGame() {
+  const saved = localStorage.getItem('ascherwald_save');
+  if (!saved) { showNotification('Kein Spielstand gefunden!'); return; }
+  const data = JSON.parse(saved);
+  Object.assign(GS.player, data.player);
+  fadeTransition(() => {
+    switchScreen('world');
+    loadMap(GS.player.location);
+    updateHUD();
+    addMessage('Spielstand geladen!', 'good');
+  });
+}
+
+function saveGame() {
+  localStorage.setItem('ascherwald_save', JSON.stringify({ player: GS.player }));
+  showNotification('Spiel gespeichert!');
+}
+
+function showCredits() {
+  alert('ASCHERWALD CHRONICLES\n\nEin Pixel-RPG\nErstellt mit ❤️ und JavaScript\n\n• Über 300 Dialoge\n• 7 Karten\n• 6 Feindtypen\n• Epische Story');
+}
+
+// ── SCREEN MANAGEMENT ─────────────────────────────────────────
+function switchScreen(name) {
+  GS.prevScreen = GS.screen;
+  GS.screen = name;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(name+'-screen');
+  if (el) el.classList.add('active');
+}
+
+function fadeTransition(cb) {
+  const el = document.getElementById('transition-overlay');
+  el.classList.add('fade-in');
+  setTimeout(() => {
+    cb();
+    el.classList.remove('fade-in');
+  }, 300);
+}
+
+// ── MAP LOADING ────────────────────────────────────────────────
+function loadMap(mapId) {
+  const map = MAPS[mapId];
+  if (!map) return;
+  GS.currentMap = { ...map, id: mapId };
+  // Deep copy chests/npcs
+  GS.currentMap.chests = map.chests.map(c => ({ ...c, opened: c.opened }));
+  GS.currentMap.npcs = [...map.npcs];
+  GS.player.location = mapId;
+  if (!GS.player.visitedMaps.includes(mapId)) GS.player.visitedMaps.push(mapId);
+  document.getElementById('hud-location').textContent = map.name.toUpperCase();
+  addMessage('Ort: ' + map.name, 'msg-new');
+  renderMinimap();
+  startGameLoop();
+}
+
+// ── CANVAS RENDERING ────────────────────────────────────────────
+let animationId = null;
+function startGameLoop() {
+  if (animationId) cancelAnimationFrame(animationId);
+  function loop() {
+    GS.animFrame++;
+    renderWorld();
+    animationId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+function renderWorld() {
+  const canvas = document.getElementById('world-canvas');
+  if (!canvas || !GS.currentMap) return;
+  const ctx = canvas.getContext('2d');
+  const map = GS.currentMap;
+  const ts = TILE_SIZE;
+  const tileset = COLORS[map.tileset] || COLORS.village;
+
+  // Camera centered on player
+  const camX = GS.player.x * ts - canvas.width/2 + ts/2;
+  const camY = GS.player.y * ts - canvas.height/2 + ts/2;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(-camX, -camY);
+
+  // Draw tiles
+  for (let ty = 0; ty < map.height; ty++) {
+    for (let tx = 0; tx < map.width; tx++) {
+      const t = map.tiles[ty * map.width + tx];
+      ctx.fillStyle = tileset[t] || '#111';
+      ctx.fillRect(tx*ts, ty*ts, ts, ts);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      ctx.strokeRect(tx*ts, ty*ts, ts, ts);
+
+      // Tile decorations
+      if (t === 3) { // grass pattern
+        ctx.fillStyle = 'rgba(40,80,20,0.3)';
+        ctx.fillRect(tx*ts+6, ty*ts+6, 4, 4);
+        ctx.fillRect(tx*ts+18, ty*ts+14, 3, 3);
+      }
+      if (t === 1 || t === 4) { // walls/trees - darker with edge
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.fillRect(tx*ts, ty*ts, ts, 4);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(tx*ts, ty*ts+ts-4, ts, 4);
+      }
+      if (t === 2) { // water shimmer
+        const anim = Math.sin(GS.animFrame*0.05 + tx+ty) * 0.1;
+        ctx.fillStyle = `rgba(60,120,200,${0.2+anim})`;
+        ctx.fillRect(tx*ts+2, ty*ts+2, ts-4, ts-4);
+      }
+
+      // Emojis
+      const em = TILE_EMOJI[t];
+      if (em && t !== 8) {
+        ctx.font = '20px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(em, tx*ts+ts/2, ty*ts+ts/2);
+      }
+    }
+  }
+
+  // Draw chests
+  map.chests.forEach(chest => {
+    ctx.font = '20px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(chest.opened ? '📭' : '📦', chest.x*ts+ts/2, chest.y*ts+ts/2);
+  });
+
+  // Draw NPCs
+  map.npcs.forEach(npc => {
+    // Glow
+    const glowR = 12 + Math.sin(GS.animFrame*0.06)*4;
+    const grd = ctx.createRadialGradient(npc.x*ts+ts/2, npc.y*ts+ts/2, 0, npc.x*ts+ts/2, npc.y*ts+ts/2, glowR);
+    grd.addColorStop(0, 'rgba(200,168,75,0.3)');
+    grd.addColorStop(1, 'rgba(200,168,75,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(npc.x*ts, npc.y*ts, ts, ts);
+    ctx.font = '22px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(npc.sprite, npc.x*ts+ts/2, npc.y*ts+ts/2);
+    // Name tag
+    ctx.font = '8px "Press Start 2P"';
+    ctx.fillStyle = 'rgba(200,168,75,0.9)';
+    const name = npc.name.split(' ')[0];
+    ctx.fillText(name, npc.x*ts+ts/2, npc.y*ts-4);
+  });
+
+  // Draw enemy spawns
+  if (GS.animFrame % 60 < 30) {
+    map.tiles.forEach((t, i) => {
+      if (t === 9) {
+        const tx2 = i % map.width, ty2 = Math.floor(i/map.width);
+        ctx.font = '16px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.globalAlpha = 0.5;
+        ctx.fillText('👁', tx2*ts+ts/2, ty2*ts+ts/2);
+        ctx.globalAlpha = 1;
+      }
+    });
+  }
+
+  // Draw player
+  const px = GS.player.x * ts + ts/2;
+  const py = GS.player.y * ts + ts/2;
+  // Player shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(px, py+14, 12, 5, 0, 0, Math.PI*2);
+  ctx.fill();
+  // Player glow
+  const pgrd = ctx.createRadialGradient(px, py, 0, px, py, 22);
+  pgrd.addColorStop(0, 'rgba(123,92,204,0.4)');
+  pgrd.addColorStop(1, 'rgba(123,92,204,0)');
+  ctx.fillStyle = pgrd;
+  ctx.fillRect(px-22, py-22, 44, 44);
+  // Sprite
+  ctx.font = '28px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(GS.player.sprite, px, py);
+
+  // Particles
+  GS.particles = GS.particles.filter(p => p.life > 0);
+  GS.particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.life--;
+    ctx.globalAlpha = p.life / p.maxLife;
+    ctx.font = '14px serif';
+    ctx.fillText(p.sprite, p.x, p.y);
+    ctx.globalAlpha = 1;
+  });
+
+  ctx.restore();
+}
+
+function spawnParticle(worldX, worldY, sprite, count=5) {
+  for (let i = 0; i < count; i++) {
+    GS.particles.push({
+      x: worldX * TILE_SIZE + TILE_SIZE/2,
+      y: worldY * TILE_SIZE + TILE_SIZE/2,
+      vx: (Math.random()-0.5)*3,
+      vy: (Math.random()-1.5)*3,
+      sprite, life: 30, maxLife: 30,
+    });
+  }
+}
+
+// ── MINIMAP ─────────────────────────────────────────────────────
+function renderMinimap() {
+  const canvas = document.getElementById('minimap');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const map = GS.currentMap;
+  if (!map) return;
+  const pw = canvas.width / map.width;
+  const ph = canvas.height / map.height;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  map.tiles.forEach((t,i) => {
+    const tx = i%map.width, ty=Math.floor(i/map.width);
+    if (t===1||t===4) ctx.fillStyle='#1a1a2a';
+    else if (t===2) ctx.fillStyle='#1a2a4a';
+    else if (t===3) ctx.fillStyle='#1a3a1a';
+    else ctx.fillStyle='#2a2a2a';
+    ctx.fillRect(tx*pw,ty*ph,pw,ph);
+  });
+  // Player dot
+  ctx.fillStyle='#c8a84b';
+  ctx.fillRect(GS.player.x*pw-1, GS.player.y*ph-1, 4, 4);
+  // NPCs
+  ctx.fillStyle='#7b5ccc';
+  map.npcs.forEach(n => ctx.fillRect(n.x*pw, n.y*ph, 3, 3));
+}
+
+// ── INPUT ───────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  GS.keys[e.key] = true;
+  if (GS.screen === 'world') {
+    const now = Date.now();
+    const delay = 150;
+    if (now - GS.lastMove > delay) {
+      if (e.key === 'ArrowUp'    || e.key === 'w') { movePlayer(0,-1); GS.lastMove = now; }
+      if (e.key === 'ArrowDown'  || e.key === 's') { movePlayer(0,1);  GS.lastMove = now; }
+      if (e.key === 'ArrowLeft'  || e.key === 'a') { movePlayer(-1,0); GS.lastMove = now; }
+      if (e.key === 'ArrowRight' || e.key === 'd') { movePlayer(1,0);  GS.lastMove = now; }
+      if (e.key === 'e' || e.key === 'E') interact();
+      if (e.key === 'i' || e.key === 'I') openMenu('inventory');
+      if (e.key === 'm' || e.key === 'M') openWorldMap();
+      if (e.key === 'Escape') openMenu('stats');
+    }
+  }
+  if (GS.screen === 'dialogue' || document.getElementById('dialogue-overlay').classList.contains('active')) {
+    if (e.key === 'e' || e.key === 'E' || e.key === ' ') advanceDialogue();
+  }
+});
+
+document.addEventListener('keyup', e => { GS.keys[e.key] = false; });
+
+// ── MOVEMENT ────────────────────────────────────────────────────
+function movePlayer(dx, dy) {
+  if (document.getElementById('dialogue-overlay').classList.contains('active')) return;
+  const map = GS.currentMap;
+  if (!map) return;
+  const nx = GS.player.x + dx;
+  const ny = GS.player.y + dy;
+  if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) return;
+  const t = map.tiles[ny * map.width + nx];
+  if (t === 1 || t === 4) return; // wall/tree
+  if (t === 2) { addMessage('Das Wasser versperrt den Weg.','msg-new'); return; }
+
+  // Check connections
+  const conn = map.connections && map.connections.find(c => c.x === nx && c.y === ny);
+  if (conn) {
+    spawnParticle(GS.player.x, GS.player.y, '✨', 8);
+    fadeTransition(() => {
+      GS.player.x = conn.toX;
+      GS.player.y = conn.toY;
+      loadMap(conn.to);
+      updateHUD();
+    });
+    return;
+  }
+
+  // Check boss spawn
+  if (map.bossSpawn && !map.bossSpawn.triggered && nx === map.bossSpawn.x && ny === map.bossSpawn.y) {
+    map.bossSpawn.triggered = true;
+    GS.player.x = nx; GS.player.y = ny;
+    startBattle('boss_golem');
+    return;
+  }
+
+  // Check NPC collision
+  const npc = map.npcs.find(n => n.x === nx && n.y === ny);
+  if (npc) { startNPCDialogue(npc.id); return; }
+
+  // Check chest
+  const chest = map.chests.find(c => c.x === nx && c.y === ny);
+  if (chest) {
+    if (!chest.opened) { openChest(chest); }
+    else { addMessage('Die Truhe ist leer.','msg-new'); }
+    return;
+  }
+
+  GS.player.x = nx;
+  GS.player.y = ny;
+
+  // Random encounter check for enemy zones
+  if (t === 9 && map.enemies.length > 0 && Math.random() < 0.35) {
+    const enemy = map.enemies[Math.floor(Math.random()*map.enemies.length)];
+    startBattle(enemy);
+  }
+
+  // Tile step flavor
+  if (t === 6) addMessage('Du siehst Stufen, die tiefer führen...', 'magic');
+  if (t === 10) { addMessage('✨ Eine magische Aura umgibt diesen Ort!', 'magic'); GS.player.mp = Math.min(GS.player.maxMp, GS.player.mp+10); updateHUD(); }
+
+  renderMinimap();
+}
+
+function interact() {
+  const map = GS.currentMap;
+  if (!map) return;
+  // Check adjacent NPCs
+  const dirs = [[0,-1],[0,1],[-1,0],[1,0],[0,0]];
+  for (const [dx,dy] of dirs) {
+    const nx = GS.player.x+dx, ny = GS.player.y+dy;
+    const npc = map.npcs.find(n => n.x===nx && n.y===ny);
+    if (npc) { startNPCDialogue(npc.id); return; }
+    const chest = map.chests.find(c => c.x===nx && c.y===ny && !c.opened);
+    if (chest) { openChest(chest); return; }
+    const t = map.tiles[ny*map.width+nx];
+    if (t === 5) { // door
+      const conn = map.connections && map.connections.find(c => Math.abs(c.x-nx)<=1 && Math.abs(c.y-ny)<=1);
+      if (conn) { fadeTransition(() => { GS.player.x=conn.toX; GS.player.y=conn.toY; loadMap(conn.to); updateHUD(); }); return; }
+    }
+  }
+}
+
+// ── CHEST ───────────────────────────────────────────────────────
+function openChest(chest) {
+  chest.opened = true;
+  addMessage('📦 Truhe geöffnet!', 'important');
+  spawnParticle(chest.x, chest.y, '✨', 10);
+  chest.items.forEach(item => {
+    addItemToInventory(item.id, item.count);
+    addMessage(`  + ${item.count}x ${ITEMS[item.id].name}`, 'good');
+  });
+}
+
+// ── NPC DIALOGUE ─────────────────────────────────────────────────
+function startNPCDialogue(npcId) {
+  const dlgList = DIALOGUES[npcId];
+  if (!dlgList) { addMessage('...', 'msg-new'); return; }
+  const entry = dlgList[0];
+  startDialogueEntry(entry);
+}
+
+function startDialogue(npcId, index) {
+  const dlgList = DIALOGUES[npcId];
+  if (!dlgList || !dlgList[index]) return;
+  startDialogueEntry(dlgList[index]);
+}
+
+function findDialogueById(id) {
+  for (const npcId in DIALOGUES) {
+    const found = DIALOGUES[npcId].find(d => d.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+let dlgLineIndex = 0;
+let currentDlg = null;
+
+function startDialogueEntry(entry) {
+  currentDlg = entry;
+  dlgLineIndex = 0;
+  const overlay = document.getElementById('dialogue-overlay');
+  overlay.classList.add('active');
+  document.getElementById('dialogue-speaker').textContent = entry.speaker;
+  document.getElementById('dialogue-portrait').textContent = entry.portrait || '❓';
+  document.getElementById('dialogue-choices').innerHTML = '';
+  document.getElementById('dialogue-continue').style.display = 'block';
+  showDialogueLine();
+}
+
+function showDialogueLine() {
+  if (!currentDlg) return;
+  const textEl = document.getElementById('dialogue-text');
+  const line = currentDlg.lines[dlgLineIndex];
+  // Typewriter effect
+  textEl.textContent = '';
+  let i = 0;
+  const iv = setInterval(() => {
+    textEl.textContent += line[i++];
+    if (i >= line.length) clearInterval(iv);
+  }, 22);
+}
+
+function advanceDialogue() {
+  if (!currentDlg) return;
+  dlgLineIndex++;
+  if (dlgLineIndex < currentDlg.lines.length) {
+    showDialogueLine();
+    return;
+  }
+  // Show choices or close
+  const choices = currentDlg.choices;
+  if (choices && choices.length > 0) {
+    document.getElementById('dialogue-continue').style.display = 'none';
+    const choicesEl = document.getElementById('dialogue-choices');
+    choicesEl.innerHTML = '';
+    choices.forEach((c, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.textContent = c.text;
+      btn.onclick = () => handleChoice(c);
+      choicesEl.appendChild(btn);
+    });
+  } else {
+    closeDialogue();
+  }
+}
+
+function handleChoice(choice) {
+  document.getElementById('dialogue-choices').innerHTML = '';
+  document.getElementById('dialogue-continue').style.display = 'block';
+  if (choice.flag) GS.player.flags[choice.flag] = true;
+  if (choice.action) {
+    switch (choice.action) {
+      case 'close': closeDialogue(); return;
+      case 'rest': doRest(false); closeDialogue(); return;
+      case 'rest_pay': doRestPay(); closeDialogue(); return;
+      case 'full_heal': doFullHeal(); closeDialogue(); return;
+      case 'shop': openShop(); return;
+      case 'sell': openSell(); return;
+      case 'give_item':
+        if (choice.item) { addItemToInventory(choice.item, 1); showNotification(`Erhalten: ${ITEMS[choice.item].name}!`); }
+        if (choice.next) {
+          const next = findDialogueById(choice.next);
+          if (next) startDialogueEntry(next); else closeDialogue();
+        } else { closeDialogue(); }
+        return;
+    }
+  }
+  if (choice.next) {
+    const next = findDialogueById(choice.next);
+    if (next) startDialogueEntry(next); else closeDialogue();
+  }
+}
+
+function closeDialogue() {
+  document.getElementById('dialogue-overlay').classList.remove('active');
+  currentDlg = null;
+}
+
+function doRest(free) {
+  GS.player.hp = GS.player.maxHp;
+  GS.player.mp = GS.player.maxMp;
+  updateHUD();
+  addMessage('Du hast dich vollständig erholt!', 'good');
+  showNotification('Vollständig erholt!');
+}
+
+function doRestPay() {
+  if (GS.player.gold < 20) { addMessage('Nicht genug Gold!', 'danger'); return; }
+  GS.player.gold -= 20;
+  doRest(false);
+  updateHUD();
+}
+
+function doFullHeal() {
+  GS.player.hp = GS.player.maxHp;
+  GS.player.mp = GS.player.maxMp;
+  updateHUD();
+  addMessage('Der Priester heilt Euch vollständig!', 'good');
+  showNotification('Geheilt!');
+}
+
+// ── SHOP ─────────────────────────────────────────────────────────
+function openShop() {
+  closeDialogue();
+  switchScreen('menu');
+  const tabsEl = document.getElementById('menu-tabs');
+  tabsEl.innerHTML = `
+    <div class="menu-tab active">🛒 KAUFEN</div>
+    <div class="menu-tab" onclick="openSell()">💰 VERKAUFEN</div>
+    <div class="menu-tab" onclick="closeMenu()">✕ SCHLIEẞEN</div>
+  `;
+  const listEl = document.getElementById('menu-list');
+  listEl.innerHTML = '';
+  SHOP.buy.forEach(entry => {
+    const item = ITEMS[entry.id];
+    const div = document.createElement('div');
+    div.className = 'menu-item';
+    div.innerHTML = `<span class="item-icon">${item.icon}</span>${item.name}<span class="item-count">💰${entry.price}</span>`;
+    div.onclick = () => {
+      if (GS.player.gold < entry.price) { showNotification('Nicht genug Gold!'); return; }
+      GS.player.gold -= entry.price;
+      addItemToInventory(entry.id, 1);
+      updateHUD();
+      showNotification(`Gekauft: ${item.name}!`);
+    };
+    listEl.appendChild(div);
+  });
+  document.getElementById('menu-detail').innerHTML = `<p>Gold: 💰${GS.player.gold}</p><p style="color:var(--dim);margin-top:10px">Klicke auf ein Item zum Kaufen.</p>`;
+}
+
+function openSell() {
+  closeDialogue();
+  switchScreen('menu');
+  renderInventoryTab(true);
+}
+
+// ── BATTLE SYSTEM ─────────────────────────────────────────────────
+function startBattle(enemyId) {
+  const enemy = { ...ENEMIES[enemyId] };
+  enemy.hp = enemy.maxHp;
+  GS.battleState = {
+    enemy,
+    playerBuffs: {},
+    turn: 'player',
+    battleOver: false,
+    escaped: false,
+  };
+  document.getElementById('enemy-sprite').textContent = enemy.sprite;
+  document.getElementById('enemy-battle-name').textContent = enemy.name;
+  document.getElementById('player-battle-name').textContent = GS.player.name;
+  document.getElementById('player-sprite').textContent = GS.player.sprite;
+  updateBattleHUD();
+  document.getElementById('battle-log').innerHTML = '';
+  addBattleLog(enemy.intro, 'msg-important');
+  if (enemy.isBoss) {
+    addBattleLog('⚠️ BOSS KAMPF! ⚠️', 'msg-danger');
+  }
+  fadeTransition(() => switchScreen('battle'));
+}
+
+function updateBattleHUD() {
+  const bs = GS.battleState;
+  const p = GS.player;
+  document.getElementById('b-player-hp').style.width = (p.hp/p.maxHp*100)+'%';
+  document.getElementById('b-player-mp').style.width = (p.mp/p.maxMp*100)+'%';
+  document.getElementById('b-player-hp-txt').textContent = p.hp+'/'+p.maxHp;
+  document.getElementById('b-player-mp-txt').textContent = p.mp+'/'+p.maxMp;
+  if (bs && bs.enemy) {
+    document.getElementById('b-enemy-hp').style.width = (bs.enemy.hp/bs.enemy.maxHp*100)+'%';
+    document.getElementById('b-enemy-hp-txt').textContent = bs.enemy.hp+'/'+bs.enemy.maxHp;
+  }
+}
+
+function addBattleLog(msg, cls='') {
+  const log = document.getElementById('battle-log');
+  const div = document.createElement('div');
+  div.className = cls;
+  div.textContent = msg;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function battleAction(action) {
+  const bs = GS.battleState;
+  if (!bs || bs.battleOver || bs.turn !== 'player') return;
+
+  const btns = document.querySelectorAll('.battle-btn');
+  btns.forEach(b => b.disabled = true);
+
+  let msg = '';
+  switch (action) {
+    case 'attack': {
+      const dmg = Math.max(1, GS.player.atk + Math.floor(Math.random()*8) - bs.enemy.def);
+      bs.enemy.hp = Math.max(0, bs.enemy.hp - dmg);
+      msg = `⚔️ ${GS.player.name} greift an! ${dmg} Schaden!`;
+      addBattleLog(msg, 'msg-new');
+      animateCombatant('enemy-sprite', 'shake');
+      showDamageNumber(dmg, '#cc3333', true);
+      break;
+    }
+    case 'magic': {
+      // Show spell selection
+      btns.forEach(b => b.disabled = false);
+      showSpellMenu();
+      return;
+    }
+    case 'item': {
+      btns.forEach(b => b.disabled = false);
+      showItemMenu();
+      return;
+    }
+    case 'flee': {
+      if (bs.enemy.isBoss) { addBattleLog('Du kannst vor dem Boss nicht fliehen!', 'msg-danger'); btns.forEach(b => b.disabled = false); return; }
+      if (Math.random() < 0.5) {
+        addBattleLog('💨 Du flohst erfolgreich!', 'msg-good');
+        setTimeout(() => endBattle(false, true), 800);
+        return;
+      } else {
+        addBattleLog('Flucht fehlgeschlagen!', 'msg-danger');
+      }
+      break;
+    }
+  }
+
+  updateBattleHUD();
+  if (bs.enemy.hp <= 0) {
+    setTimeout(() => endBattle(true), 600);
+    return;
+  }
+
+  bs.turn = 'enemy';
+  setTimeout(() => enemyTurn(), 900);
+}
+
+function showSpellMenu() {
+  const actions = document.getElementById('battle-actions');
+  actions.innerHTML = '';
+  GS.player.skills.forEach(sk => {
+    const skill = SKILLS[sk];
+    const btn = document.createElement('button');
+    btn.className = 'battle-btn';
+    btn.disabled = GS.player.mp < skill.cost;
+    btn.innerHTML = `<span class="icon">${skill.icon}</span>${skill.name}<br><small style="color:var(--blue)">${skill.cost}MP</small>`;
+    btn.onclick = () => {
+      castSpell(sk);
+      restoreBattleActions();
+    };
+    actions.appendChild(btn);
+  });
+  const back = document.createElement('button');
+  back.className = 'battle-btn';
+  back.innerHTML = '<span class="icon">↩</span>ZURÜCK';
+  back.onclick = () => { restoreBattleActions(); const btns = document.querySelectorAll('.battle-btn'); btns.forEach(b=>b.disabled=false); };
+  actions.appendChild(back);
+}
+
+function showItemMenu() {
+  const consumables = GS.player.inventory.filter(i => ITEMS[i.id] && ITEMS[i.id].type === 'consumable' && i.count > 0);
+  if (consumables.length === 0) { addBattleLog('Keine Items vorhanden!', 'msg-danger'); restoreBattleActions(); const btns = document.querySelectorAll('.battle-btn'); btns.forEach(b=>b.disabled=false); return; }
+  const actions = document.getElementById('battle-actions');
+  actions.innerHTML = '';
+  consumables.slice(0,3).forEach(inv => {
+    const item = ITEMS[inv.id];
+    const btn = document.createElement('button');
+    btn.className = 'battle-btn';
+    btn.innerHTML = `<span class="icon">${item.icon}</span>${item.name}<br><small>x${inv.count}</small>`;
+    btn.onclick = () => {
+      useItemInBattle(inv.id);
+      restoreBattleActions();
+    };
+    actions.appendChild(btn);
+  });
+  const back = document.createElement('button');
+  back.className = 'battle-btn';
+  back.innerHTML = '<span class="icon">↩</span>ZURÜCK';
+  back.onclick = () => { restoreBattleActions(); const btns = document.querySelectorAll('.battle-btn'); btns.forEach(b=>b.disabled=false); };
+  actions.appendChild(back);
+}
+
+function castSpell(skillId) {
+  const bs = GS.battleState;
+  const skill = SKILLS[skillId];
+  if (GS.player.mp < skill.cost) { addBattleLog('Nicht genug MP!', 'msg-danger'); return; }
+  GS.player.mp -= skill.cost;
+
+  if (skill.target === 'enemy') {
+    const magBonus = skillId === 'fireball' && GS.player.equip.weapon === 'flame_rod' ? 15 : 0;
+    const dmg = Math.max(1, skill.power + Math.floor(GS.player.mag/3) + magBonus + Math.floor(Math.random()*10));
+    bs.enemy.hp = Math.max(0, bs.enemy.hp - dmg);
+    addBattleLog(`${skill.icon} ${GS.player.name} wirkt ${skill.name}! ${dmg} Schaden!`, 'msg-magic');
+    animateCombatant('enemy-sprite', 'flash');
+    showDamageNumber(dmg, '#7b5ccc', true);
+  } else if (skill.target === 'self') {
+    if (skill.type === 'heal') {
+      const healed = Math.min(skill.power, GS.player.maxHp - GS.player.hp);
+      GS.player.hp += healed;
+      addBattleLog(`${skill.icon} ${GS.player.name} heilt sich! +${healed} HP!`, 'msg-good');
+      animateCombatant('player-sprite', 'flash');
+      showDamageNumber(healed, '#3a9944', false);
+    } else if (skill.type === 'buff') {
+      bs.playerBuffs.shield = 3;
+      addBattleLog(`${skill.icon} Magischer Schild aktiv!`, 'msg-magic');
+    }
+  }
+
+  if (skill.type === 'drain' && bs.enemy.hp > 0) {
+    const heal = Math.floor(skill.power/2);
+    GS.player.hp = Math.min(GS.player.maxHp, GS.player.hp + heal);
+    addBattleLog(`  Lebensenergie geraubt: +${heal} HP!`, 'msg-good');
+  }
+
+  updateBattleHUD();
+  if (bs.enemy.hp <= 0) {
+    setTimeout(() => endBattle(true), 600);
+    return;
+  }
+  bs.turn = 'enemy';
+  setTimeout(() => enemyTurn(), 900);
+}
+
+function useItemInBattle(itemId) {
+  const item = ITEMS[itemId];
+  const inv = GS.player.inventory.find(i => i.id === itemId);
+  if (!inv || inv.count <= 0) return;
+  inv.count--;
+  if (item.effect.hp) { GS.player.hp = Math.min(GS.player.maxHp, GS.player.hp + item.effect.hp); addBattleLog(`🧪 ${item.name} benutzt! +${item.effect.hp} HP!`, 'msg-good'); }
+  if (item.effect.mp) { GS.player.mp = Math.min(GS.player.maxMp, GS.player.mp + item.effect.mp); addBattleLog(`💧 ${item.name} benutzt! +${item.effect.mp} MP!`, 'msg-good'); }
+  if (item.effect.flee) { addBattleLog('💨 Rauchbombe! Sofortige Flucht!', 'msg-good'); setTimeout(() => endBattle(false, true), 600); return; }
+  if (item.effect.dmg) {
+    const bs = GS.battleState;
+    bs.enemy.hp = Math.max(0, bs.enemy.hp - item.effect.dmg);
+    addBattleLog(`📜 Schriftrolle! ${item.effect.dmg} Schaden!`, 'msg-magic');
+    if (bs.enemy.hp <= 0) { setTimeout(() => endBattle(true), 600); return; }
+  }
+  updateBattleHUD();
+  GS.battleState.turn = 'enemy';
+  setTimeout(() => enemyTurn(), 900);
+}
+
+function restoreBattleActions() {
+  document.getElementById('battle-actions').innerHTML = `
+    <button class="battle-btn" onclick="battleAction('attack')"><span class="icon">⚔️</span>ANGRIFF</button>
+    <button class="battle-btn" onclick="battleAction('magic')"><span class="icon">✨</span>MAGIE</button>
+    <button class="battle-btn" onclick="battleAction('item')"><span class="icon">🧪</span>ITEM</button>
+    <button class="battle-btn" onclick="battleAction('flee')"><span class="icon">💨</span>FLIEHEN</button>
+  `;
+}
+
+function enemyTurn() {
+  const bs = GS.battleState;
+  if (!bs || bs.battleOver) return;
+  const enemy = bs.enemy;
+  const attack = enemy.attacks[Math.floor(Math.random()*enemy.attacks.length)];
+  let dmg = Math.max(1, enemy.atk + Math.floor(Math.random()*6) - GS.player.def);
+  if (bs.playerBuffs.shield > 0) { dmg = Math.floor(dmg*0.5); bs.playerBuffs.shield--; addBattleLog('🛡 Schild absorbiert Schaden!', 'msg-magic'); }
+  GS.player.hp = Math.max(0, GS.player.hp - dmg);
+  addBattleLog(`${enemy.sprite} ${enemy.name}: ${attack}! ${dmg} Schaden!`, 'msg-danger');
+  animateCombatant('player-sprite', 'shake');
+  showDamageNumber(dmg, '#cc3333', false);
+  updateBattleHUD();
+  updateHUD();
+  if (GS.player.hp <= 0) {
+    setTimeout(() => gameOver(), 600);
+    return;
+  }
+  bs.turn = 'player';
+  const btns = document.querySelectorAll('.battle-btn');
+  btns.forEach(b => b.disabled = false);
+}
+
+function animateCombatant(id, cls) {
+  const el = document.getElementById(id);
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 400);
+}
+
+function showDamageNumber(n, color, isEnemy) {
+  const arena = document.getElementById('battle-arena');
+  const el = document.createElement('div');
+  el.className = 'dmg-num';
+  el.textContent = (n > 0 ? '-' : '+') + Math.abs(n);
+  el.style.color = color;
+  el.style.left = (isEnemy ? '65%' : '25%');
+  el.style.top = '40%';
+  arena.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
+function endBattle(won, fled=false) {
+  const bs = GS.battleState;
+  const enemy = bs.enemy;
+  bs.battleOver = true;
+  if (won) {
+    addBattleLog(`🏆 ${enemy.name} besiegt!`, 'msg-good');
+    // XP & Gold
+    GS.player.xp += enemy.xp;
+    GS.player.gold += enemy.gold;
+    addBattleLog(`+${enemy.xp} XP, +${enemy.gold} Gold`, 'msg-good');
+    // Drops
+    enemy.drops && enemy.drops.forEach(d => {
+      if (Math.random() < d.chance) {
+        addItemToInventory(d.id, 1);
+        addBattleLog(`Loot: ${ITEMS[d.id].icon} ${ITEMS[d.id].name}`, 'msg-good');
+      }
+    });
+    checkLevelUp();
+  }
+  setTimeout(() => {
+    fadeTransition(() => {
+      switchScreen('world');
+      updateHUD();
+      if (won) {
+        addMessage(`✅ ${enemy.name} besiegt! +${enemy.xp} XP`, 'good');
+        if (enemy.isBoss) {
+          addMessage('🎉 BOSS BESIEGT! Ein mächtiges Item wurde gefunden!', 'important');
+          startDialogue('ghost', 0); // Trigger ending dialogue
+        }
+      }
+    });
+  }, 1500);
+}
+
+function gameOver() {
+  GS.battleState.battleOver = true;
+  addBattleLog('💀 Du wurdest besiegt!', 'msg-danger');
+  setTimeout(() => {
+    GS.player.hp = Math.floor(GS.player.maxHp * 0.3);
+    GS.player.mp = Math.floor(GS.player.maxMp * 0.3);
+    fadeTransition(() => {
+      switchScreen('world');
+      loadMap('ascherwald_village');
+      GS.player.x = 8; GS.player.y = 8;
+      updateHUD();
+      addMessage('Du erwachst im Dorf... Es war knapp.', 'danger');
+    });
+  }, 2000);
+}
+
+function checkLevelUp() {
+  while (GS.player.xp >= GS.player.xpNext) {
+    GS.player.xp -= GS.player.xpNext;
+    GS.player.level++;
+    GS.player.xpNext = Math.floor(GS.player.xpNext * 1.5);
+    GS.player.maxHp += 15;
+    GS.player.maxMp += 8;
+    GS.player.atk += 3;
+    GS.player.def += 2;
+    GS.player.mag += 4;
+    GS.player.hp = GS.player.maxHp;
+    GS.player.mp = GS.player.maxMp;
+    addBattleLog(`⬆ LEVEL UP! Jetzt Level ${GS.player.level}!`, 'msg-good');
+    // New skill at certain levels
+    if (GS.player.level === 3 && !GS.player.skills.includes('ice_lance')) {
+      GS.player.skills.push('ice_lance');
+      addBattleLog('🆕 Neue Fähigkeit: Eislanzen!', 'msg-magic');
+    }
+    if (GS.player.level === 5 && !GS.player.skills.includes('shield')) {
+      GS.player.skills.push('shield');
+      addBattleLog('🆕 Neue Fähigkeit: Magischer Schild!', 'msg-magic');
+    }
+    if (GS.player.level === 7 && !GS.player.skills.includes('drain')) {
+      GS.player.skills.push('drain');
+      addBattleLog('🆕 Neue Fähigkeit: Lebensraub!', 'msg-magic');
+    }
+  }
+}
+
+// ── INVENTORY ───────────────────────────────────────────────────
+function addItemToInventory(id, count) {
+  const existing = GS.player.inventory.find(i => i.id === id);
+  if (existing) existing.count += count;
+  else GS.player.inventory.push({ id, count });
+}
+
+// ── MENU ────────────────────────────────────────────────────────
+function openMenu(tab='inventory') {
+  switchScreen('menu');
+  switchTab(tab);
+}
+
+function closeMenu() {
+  switchScreen('world');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.menu-tab').forEach(t => t.classList.remove('active'));
+  const tabs = document.querySelectorAll('.menu-tab');
+  const tabMap = { inventory:0, skills:1, quests:2, stats:3 };
+  if (tabs[tabMap[tab]]) tabs[tabMap[tab]].classList.add('active');
+  if (tab === 'inventory') renderInventoryTab(false);
+  else if (tab === 'skills') renderSkillsTab();
+  else if (tab === 'quests') renderQuestsTab();
+  else if (tab === 'stats') renderStatsTab();
+}
+
+function renderInventoryTab(sellMode) {
+  const listEl = document.getElementById('menu-list');
+  const detailEl = document.getElementById('menu-detail');
+  listEl.innerHTML = '';
+  const items = GS.player.inventory.filter(i => i.count > 0);
+  if (items.length === 0) { listEl.innerHTML = '<div style="padding:16px;color:var(--dim)">Inventar leer.</div>'; return; }
+  items.forEach(inv => {
+    const item = ITEMS[inv.id];
+    if (!item) return;
+    const div = document.createElement('div');
+    div.className = 'menu-item';
+    div.innerHTML = `<span class="item-icon">${item.icon}</span>${item.name}<span class="item-count">x${inv.count}</span>`;
+    div.onclick = () => {
+      document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+      div.classList.add('active');
+      let actions = '';
+      if (!sellMode && item.type === 'consumable') actions += `<button class="action-btn" onclick="useItem('${inv.id}')">BENUTZEN</button>`;
+      if (!sellMode && (item.type === 'weapon' || item.type === 'armor')) actions += `<button class="action-btn" onclick="equipItem('${inv.id}')">AUSRÜSTEN</button>`;
+      if (sellMode) actions += `<button class="action-btn" onclick="sellItem('${inv.id}')">VERKAUFEN (${Math.floor(item.value*0.5)} G)</button>`;
+      const stats = item.atk ? `<div class="stat-row"><span>ATK</span><span class="stat-val">+${item.atk}</span></div>` : '';
+      const def2 = item.def ? `<div class="stat-row"><span>DEF</span><span class="stat-val">+${item.def}</span></div>` : '';
+      const mag2 = item.mag ? `<div class="stat-row"><span>MAG</span><span class="stat-val">+${item.mag}</span></div>` : '';
+      detailEl.innerHTML = `<h3>${item.icon} ${item.name}</h3><p>${item.desc}</p>${stats}${def2}${mag2}${actions}`;
+    };
+    listEl.appendChild(div);
+  });
+}
+
+function useItem(id) {
+  const item = ITEMS[id];
+  const inv = GS.player.inventory.find(i => i.id === id);
+  if (!inv || inv.count <= 0) return;
+  if (item.type !== 'consumable') return;
+  inv.count--;
+  if (item.effect.hp) { GS.player.hp = Math.min(GS.player.maxHp, GS.player.hp + item.effect.hp); }
+  if (item.effect.mp) { GS.player.mp = Math.min(GS.player.maxMp, GS.player.mp + item.effect.mp); }
+  updateHUD();
+  showNotification(`${item.name} benutzt!`);
+  renderInventoryTab(false);
+}
+
+function equipItem(id) {
+  const item = ITEMS[id];
+  if (item.type === 'weapon') {
+    GS.player.equip.weapon = id;
+    GS.player.atk = 15 + (item.atk || 0);
+    GS.player.mag = 20 + (item.mag || 0);
+  } else if (item.type === 'armor') {
+    GS.player.equip.armor = id;
+    GS.player.def = 8 + (item.def || 0);
+  }
+  showNotification(`${item.name} ausgerüstet!`);
+  renderInventoryTab(false);
+}
+
+function sellItem(id) {
+  const item = ITEMS[id];
+  const inv = GS.player.inventory.find(i => i.id === id);
+  if (!inv || inv.count <= 0) return;
+  inv.count--;
+  const price = Math.floor(item.value * 0.5);
+  GS.player.gold += price;
+  updateHUD();
+  showNotification(`Verkauft für ${price} Gold!`);
+  renderInventoryTab(true);
+}
+
+function renderSkillsTab() {
+  const listEl = document.getElementById('menu-list');
+  const detailEl = document.getElementById('menu-detail');
+  listEl.innerHTML = '';
+  GS.player.skills.forEach(sk => {
+    const skill = SKILLS[sk];
+    if (!skill) return;
+    const div = document.createElement('div');
+    div.className = 'menu-item';
+    div.innerHTML = `<span class="item-icon">${skill.icon}</span>${skill.name}<span class="item-count">${skill.cost}MP</span>`;
+    div.onclick = () => {
+      document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+      div.classList.add('active');
+      detailEl.innerHTML = `<h3>${skill.icon} ${skill.name}</h3><p>${skill.desc}</p><div class="stat-row"><span>MP-Kosten</span><span class="stat-val">${skill.cost}</span></div><div class="stat-row"><span>Stärke</span><span class="stat-val">${skill.power}</span></div><div class="stat-row"><span>Typ</span><span class="stat-val">${skill.type}</span></div>`;
+    };
+    listEl.appendChild(div);
+  });
+}
+
+function renderQuestsTab() {
+  const listEl = document.getElementById('menu-list');
+  const detailEl = document.getElementById('menu-detail');
+  listEl.innerHTML = '';
+  const quests = [
+    { id:'q1', name:'Das gebrochene Siegel', done: GS.player.flags.quest_final, desc:'Stelle das Siegel der alten Könige wieder her und beende den Fluch über Ascherwald.' },
+    { id:'q2', name:'Die Kartenfragmente', done: GS.player.inventory.filter(i=>i.id==='map_fragment').reduce((a,i)=>a+i.count,0)>=3, desc:'Sammle drei Kartenfragmente, um den Weg zum Siegel zu finden.' },
+    { id:'q3', name:'Erkunde den Wald', done: GS.player.visitedMaps.includes('dark_forest'), desc:'Erforsche den Dunklen Wald östlich von Ascherwald.' },
+    { id:'q4', name:'Ruinen des alten Reichs', done: GS.player.visitedMaps.includes('ruins'), desc:'Betrete das Ruinenfeld und sprich mit dem Geist des alten Königs.' },
+    { id:'q5', name:'Das tiefe Verlies', done: GS.player.visitedMaps.includes('dungeon'), desc:'Steige in das Verlies hinab und stelle dich dem Steingolem.' },
+    { id:'q6', name:'Allianzen schmieden', done: GS.player.flags.knight_ally, desc:'Gewinne Ritter Dalek als Verbündeten.' },
+    { id:'q7', name:'Des Helden Schwur', done: GS.player.flags.hero_pledge, desc:'Versprich dem Gastwirt, das Dorf zu retten.' },
+  ];
+  quests.forEach(q => {
+    const div = document.createElement('div');
+    div.className = 'menu-item';
+    div.innerHTML = `<span class="item-icon">${q.done ? '✅' : '📜'}</span>${q.name}`;
+    div.onclick = () => { detailEl.innerHTML = `<h3>${q.done?'✅':'📜'} ${q.name}</h3><p>${q.desc}</p>`; };
+    listEl.appendChild(div);
+  });
+}
+
+function renderStatsTab() {
+  const p = GS.player;
+  const weaponItem = ITEMS[p.equip.weapon] || {};
+  const armorItem = ITEMS[p.equip.armor] || {};
+  document.getElementById('menu-list').innerHTML = '';
+  document.getElementById('menu-detail').innerHTML = `
+    <h3>${p.sprite} ${p.name}</h3>
+    <div style="margin:8px 0;color:var(--dim)">Level ${p.level} Magierin</div>
+    <div class="stat-row"><span>HP</span><span class="stat-val">${p.hp} / ${p.maxHp}</span></div>
+    <div class="stat-row"><span>MP</span><span class="stat-val">${p.mp} / ${p.maxMp}</span></div>
+    <div class="stat-row"><span>XP</span><span class="stat-val">${p.xp} / ${p.xpNext}</span></div>
+    <div class="stat-row"><span>Gold</span><span class="stat-val">💰 ${p.gold}</span></div>
+    <div style="margin:8px 0;border-top:1px solid var(--border);padding-top:8px">
+    <div class="stat-row"><span>ATK</span><span class="stat-val">${p.atk}</span></div>
+    <div class="stat-row"><span>DEF</span><span class="stat-val">${p.def}</span></div>
+    <div class="stat-row"><span>MAG</span><span class="stat-val">${p.mag}</span></div>
+    <div class="stat-row"><span>SPD</span><span class="stat-val">${p.spd}</span></div>
+    </div>
+    <div style="margin:8px 0;border-top:1px solid var(--border);padding-top:8px">
+    <div class="stat-row"><span>Waffe</span><span class="stat-val">${weaponItem.icon||''}${weaponItem.name||'—'}</span></div>
+    <div class="stat-row"><span>Rüstung</span><span class="stat-val">${armorItem.icon||''}${armorItem.name||'—'}</span></div>
+    </div>
+    <button class="action-btn" onclick="saveGame()" style="margin-top:16px">💾 SPEICHERN</button>
+  `;
+}
+
+// ── WORLD MAP ───────────────────────────────────────────────────
+function openWorldMap() {
+  switchScreen('map');
+  renderWorldMap();
+}
+
+function closeMap() { switchScreen('world'); }
+
+function renderWorldMap() {
+  const mapEl = document.getElementById('world-map');
+  mapEl.innerHTML = '';
+  const locations = [
+    { id:'ascherwald_village', name:'Ascherwald', x:'20%', y:'55%', icon:'🏘' },
+    { id:'village_inn', name:'Gasthaus', x:'25%', y:'40%', icon:'🏠' },
+    { id:'village_shop', name:'Laden', x:'32%', y:'40%', icon:'🏪' },
+    { id:'village_church', name:'Tempel', x:'20%', y:'40%', icon:'⛪' },
+    { id:'dark_forest', name:'Dunkler Wald', x:'50%', y:'45%', icon:'🌲' },
+    { id:'ruins', name:'Ruinen', x:'68%', y:'35%', icon:'🏚' },
+    { id:'dungeon', name:'Das Verlies', x:'82%', y:'25%', icon:'🏰' },
+  ];
+  locations.forEach(loc => {
+    const div = document.createElement('div');
+    div.className = 'map-location';
+    div.style.left = loc.x;
+    div.style.top = loc.y;
+    const visited = GS.player.visitedMaps.includes(loc.id);
+    const current = GS.player.location === loc.id;
+    div.innerHTML = `
+      <div class="map-dot ${current?'current':''} ${!visited?'locked':''}">${loc.icon}</div>
+      <div class="map-label" style="color:${visited?'var(--text)':'var(--dim)'}">${loc.name}</div>
+    `;
+    if (visited) {
+      div.onclick = () => {
+        fadeTransition(() => {
+          GS.player.x = 8; GS.player.y = 8;
+          loadMap(loc.id);
+          closeMap();
+          switchScreen('world');
+          updateHUD();
+        });
+      };
+    }
+    mapEl.appendChild(div);
+  });
+  // Draw connecting lines (SVG)
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('width','100%'); svg.setAttribute('height','100%');
+  svg.style.position='absolute'; svg.style.inset='0'; svg.style.pointerEvents='none';
+  const lines = [
+    ['20%','55%','25%','40%'],['20%','55%','32%','40%'],['20%','55%','20%','40%'],
+    ['20%','55%','50%','45%'],['50%','45%','68%','35%'],['68%','35%','82%','25%'],
+  ];
+  lines.forEach(([x1,y1,x2,y2]) => {
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+    line.setAttribute('stroke','rgba(200,168,75,0.3)');
+    line.setAttribute('stroke-width','1');
+    line.setAttribute('stroke-dasharray','4,4');
+    svg.appendChild(line);
+  });
+  mapEl.appendChild(svg);
+}
+
+// ── HUD UPDATE ─────────────────────────────────────────────────
+function updateHUD() {
+  const p = GS.player;
+  document.getElementById('hud-name').textContent = p.name.toUpperCase();
+  document.getElementById('hud-hp').style.width = (p.hp/p.maxHp*100)+'%';
+  document.getElementById('hud-mp').style.width = (p.mp/p.maxMp*100)+'%';
+  document.getElementById('hud-xp').style.width = (p.xp/p.xpNext*100)+'%';
+  document.getElementById('hud-level').textContent = 'LV '+p.level;
+  document.getElementById('hud-gold').textContent = '💰 '+p.gold;
+}
+
+// ── MESSAGE LOG ────────────────────────────────────────────────
+function addMessage(text, type='msg-new') {
+  const log = document.getElementById('message-log');
+  if (!log) return;
+  const div = document.createElement('div');
+  div.className = type;
+  div.textContent = text;
+  log.appendChild(div);
+  if (log.children.length > 40) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ── NOTIFICATION ───────────────────────────────────────────────
+function showNotification(text) {
+  const el = document.getElementById('notification');
+  el.textContent = text;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ── INIT ────────────────────────────────────────────────────────
+initStars();
+</script>
+</body>
+</html>
